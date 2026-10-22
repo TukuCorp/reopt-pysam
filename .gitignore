@@ -84,3 +84,7 @@ ceba-review/CEBA DPPA 2026.pptx
 # Keep golden references even though their parent dir is ignored via negation
 !examples/
 !tests/fixtures/
+
+# Local-only files
+.claude/settings.local.json
+*.log
