@@ -2,22 +2,11 @@
 
 Techno-economic optimization and finance modeling for solar, wind, storage and corporate PPA projects in Vietnam. One deal descriptor (`DealConfig`) drives two analysis modes: buyer-side REopt sizing and dispatch, and developer-side PySAM finance with CfD settlement.
 
-```mermaid
-flowchart LR
-    Deal["DealConfig<br/>load, tariff, capex, contract terms"]
-    VN["Vietnam defaults<br/>EVN TOU, Decree 243, CIT, FX"]
-    On["run_onsite<br/>REopt PV + BESS vs EVN TOU"]
-    Off["run_offsite_dppa<br/>PySAM finance, CfD settlement, strike search"]
-    OnRes["OnsiteResult"]
-    OffRes["OffsiteDppaResult"]
-    Out["Reports, workbooks, decks"]
-
-    Deal --> VN
-    VN --> On
-    VN --> Off
-    On --> OnRes --> Out
-    Off --> OffRes --> Out
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/architecture-light.svg">
+  <img alt="Architecture diagram" src=".github/assets/architecture-light.svg">
+</picture>
 
 ## Analysis modes
 
