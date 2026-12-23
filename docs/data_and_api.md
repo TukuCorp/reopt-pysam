@@ -21,8 +21,8 @@ Versioned JSON files with Vietnam-specific assumptions, loaded by `legacy/julia/
 ### Key Vietnam Values
 | Parameter | Value | Source |
 |---|---|---|
-| Grid emission factor | 0.681 tCO2e/MWh (1.50 lb CO2/kWh) | HUST/MONRE 2024 study |
-| Avg retail electricity price | VND 2,204/kWh (~$0.084/kWh) | EVN Decision 599/2025 |
+| Grid emission factor | 0.6187 tCO2/MWh (1.364 lb CO2/kWh) | Official Letter 11232/BNNMT-BDKH, 2024 factor |
+| Avg retail electricity price | VND 2,159.9/kWh (~$0.082/kWh) | Decision 2892/QD-BCT, from 2026-11-01 |
 | Standard CIT | 20% (10% preferential for RE) | CIT Law 2025 |
 | RE tax holiday | 4yr exempt + 9yr 50% reduction | CIT Law 2025 |
 | Rooftop solar export cap | 20% of generation to EVN | Decree 57/2025 |
@@ -33,10 +33,10 @@ Versioned JSON files with Vietnam-specific assumptions, loaded by `legacy/julia/
 ### Data Files
 | Manifest Key | File | Update Trigger |
 |---|---|---|
-| `tariff` | `vn_tariff_2025.json` | New EVN pricing decision (~annual) |
+| `tariff` | `vn_tariff_2026_decision2892.json` | New EVN pricing decision (~annual) |
 | `tech_costs` | `vn_tech_costs_2025.json` | Market price surveys (~annual) |
 | `financials` | `vn_financial_defaults_2025.json` | New CIT law or incentive decree |
-| `emissions` | `vn_emissions_2024.json` | Annual MONRE/HUST study (Q1) |
+| `emissions` | `vn_emissions_2024_official.json` | Annual MONRE/HUST study (Q1) |
 | `export_rules` | `vn_export_rules_decree57.json` | New decree replacing Decree 57 |
 
 ### File Schema

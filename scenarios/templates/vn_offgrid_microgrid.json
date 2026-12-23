@@ -116,6 +116,6 @@
     },
 
     "ElectricUtility": {
-        "emissions_factor_series_lb_CO2_per_kwh": 1.5013
+        "emissions_factor_series_lb_CO2_per_kwh": 1.364
     }
 }

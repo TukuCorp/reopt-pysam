@@ -278,10 +278,10 @@ const VN = load_vietnam_data()
                     @test haskey(d, "ElectricUtility")
                     ef = d["ElectricUtility"]["emissions_factor_series_lb_CO2_per_kwh"]
                     if ef isa Number
-                        @test ef ≈ 1.5013 atol=1e-3
+                        @test ef ≈ 1.364 atol=1e-3
                     elseif ef isa Vector
                         @test length(ef) == 8760
-                        @test ef[1] ≈ 1.5013 atol=1e-3
+                        @test ef[1] ≈ 1.364 atol=1e-3
                     end
                 end
             end

@@ -1,0 +1,22 @@
+{
+  "task": "2026 tariff and 2024 grid factor",
+  "claims": [
+    {
+      "id": "multipliers",
+      "claim": "tariff multipliers reproduce the published Decision 2892 rates",
+      "run": "python -m pytest tests/python/reopt/test_data_validation.py -q -k test_multipliers_reproduce_published_rates",
+      "expect_output": "[1-9]\\d* passed"
+    },
+    {
+      "id": "suite",
+      "claim": "CI's portable test suite passes with coverage of at least 82%",
+      "run": "python -m pytest tests/python -m \"not network and not requires_artifacts and not golden_machine and not requires_julia and not requires_nrel_key and not requires_pysam_resource\" -q --cov=reopt_pysam_vn --cov-fail-under=82",
+      "timeout": 900
+    },
+    {
+      "id": "lint",
+      "claim": "ruff is clean",
+      "run": "python -m ruff check src scripts tests"
+    }
+  ]
+}

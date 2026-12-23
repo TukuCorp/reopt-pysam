@@ -203,12 +203,12 @@ class TestTemplateSmokeTests:
             assert "ElectricUtility" in data, f"{f.name} missing ElectricUtility"
             ef = data["ElectricUtility"]["emissions_factor_series_lb_CO2_per_kwh"]
             if isinstance(ef, (int, float)):
-                assert abs(ef - 1.5013) < 0.001, (
+                assert abs(ef - 1.364) < 0.001, (
                     f"{f.name} wrong emissions factor: {ef}"
                 )
             elif isinstance(ef, list):
                 assert len(ef) == 8760, f"{f.name} emissions array wrong length"
-                assert abs(ef[0] - 1.5013) < 0.001, f"{f.name} wrong emissions factor"
+                assert abs(ef[0] - 1.364) < 0.001, f"{f.name} wrong emissions factor"
 
     def test_offgrid_template_has_required_techs(self):
         f = TEMPLATES_DIR / "vn_offgrid_microgrid.json"

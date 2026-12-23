@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "version": "2024.2",
+    "effective_date": "2024-01-01",
+    "source": "Ministry of Agriculture and Environment, Official Letter 11232/BNNMT-BDKH (2026-09-30), 2024 grid emission factor",
+    "source_url": "https://luatvietnam.vn/dien-luc/cong-van-11232-bnnmt-bdkh-2026-cong-bo-ket-qua-tinh-toan-he-so-phat-thai-luoi-dien-viet-nam-451912-d6.html",
+    "notes": "Official Vietnam 2024 grid emission factor: 0.6187 tCO2/MWh. Read from a legal-database reproduction of the letter, not the signed original. Replaces the 0.681 tCO2e/MWh HUST study estimate in vn_emissions_2024.json. Converted for REopt: 0.6187 x 2204.62 / 1000 = 1.3640 lb CO2/kWh. Constant 8760 series.",
+    "last_updated": "2026-12-23",
+    "currency": null,
+    "exchange_rate_vnd_per_usd": null
+  },
+  "data": {
+    "grid_emission_factor_tCO2e_per_mwh": 0.6187,
+    "grid_emission_factor_lb_CO2_per_kwh": 1.364,
+    "series_type": "constant",
+    "series_length": 8760,
+    "historical_context": {
+      "notes": "For reference only — not used by the tool. Shows trend for calibration.",
+      "2019": 0.7221,
+      "2020": 0.7221,
+      "2021": 0.7093,
+      "2022": 0.6743,
+      "2023": 0.6592,
+      "2024": 0.6187,
+      "unit": "tCO2e/MWh"
+    },
+    "update_schedule": "Published by the Ministry of Agriculture and Environment. The 2024 factor was issued 2026-09-30; the 2025 factor is not yet published."
+  }
+}

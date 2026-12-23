@@ -441,7 +441,7 @@ class TestApplyVietnamEmissions:
         assert "emissions_factor_series_lb_CO2_per_kwh" in eu
         ef = eu["emissions_factor_series_lb_CO2_per_kwh"]
         assert len(ef) == 8760
-        assert ef[0] == pytest.approx(1.5013, abs=1e-4)
+        assert ef[0] == pytest.approx(1.364, abs=1e-4)
         assert all(v == pytest.approx(ef[0]) for v in ef)  # constant series
 
     def test_user_value_preserved(self, vn):

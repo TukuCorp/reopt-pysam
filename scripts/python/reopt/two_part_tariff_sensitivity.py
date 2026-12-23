@@ -155,7 +155,7 @@ def main():
     )
     parser.add_argument(
         "--tariff",
-        default="data/vietnam/vn_tariff_2025.json",
+        default="data/vietnam/vn_tariff_2026_decision2892.json",
         help="Vietnam tariff data JSON",
     )
     args = parser.parse_args()

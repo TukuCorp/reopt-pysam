@@ -150,6 +150,30 @@ class TestTariffSanity:
                 )
                 assert vl["peak"] > vl["standard"] > vl["offpeak"]
 
+    @pytest.mark.parametrize(
+        "path, published",
+        [
+            # Appendix of Decision 2892/QD-BCT, VND/kWh ex-VAT: peak, standard, offpeak
+            ("production.high_voltage_220kv", (3110, 1771, 1101)),
+            ("production.high_voltage_above_35kv_below_220kv", (3218, 1792, 1123)),
+            ("production.medium_voltage_above_1kv_to_35kv", (3348, 1814, 1166)),
+            ("production.low_voltage_1kv_and_below", (3586, 1966, 1274)),
+            ("industrial.medium_voltage_22kv_to_110kv", (3348, 1814, 1166)),
+            ("commercial.tourism_accommodation.low_voltage_1kv_and_below", (3586, 1966, 1274)),
+            ("commercial.ev_charging.medium_voltage_and_above_1kv", (3758, 2549, 1534)),
+            ("commercial.ev_charging.low_voltage_1kv_and_below", (4212, 2700, 1620)),
+            ("commercial.other_commercial.medium_voltage_and_above_1kv", (4924, 2829, 1577)),
+            ("commercial.other_commercial.low_voltage_1kv_and_below", (5313, 3089, 1880)),
+        ],
+    )
+    def test_multipliers_reproduce_published_rates(self, tariff_data, path, published):
+        block = tariff_data["rate_multipliers"]
+        for key in path.split("."):
+            block = block[key]
+        base = tariff_data["base_avg_price_vnd_per_kwh"]
+        for period, rate in zip(("peak", "standard", "offpeak"), published, strict=True):
+            assert block[period] * base == pytest.approx(rate, abs=1.0), f"{path}.{period}"
+
     def test_household_tiers(self, tariff_data):
         mults = tariff_data["rate_multipliers"]
         assert "household" in mults

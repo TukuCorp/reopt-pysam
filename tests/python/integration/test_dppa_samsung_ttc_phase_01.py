@@ -21,8 +21,8 @@ from reopt_pysam_vn.integration.dppa_samsung_ttc import (
     samsung_strike_vnd_per_kwh,
 )
 
-BASE_AVG_PRICE_VND_PER_KWH = 2204.0655
-STANDARD_MULTIPLIER_110KV = 0.85
+BASE_AVG_PRICE_VND_PER_KWH = 2159.9037
+STANDARD_MULTIPLIER_110KV = 0.83
 
 
 def test_synthetic_load_scale_and_factor():

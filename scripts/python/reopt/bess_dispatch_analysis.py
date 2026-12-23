@@ -32,7 +32,7 @@ from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
 
 EXCHANGE_RATE_VND_PER_USD = _resolve_exchange_rate(load_vietnam_data())
 
-DEFAULT_TARIFF_PATH = "data/vietnam/vn_tariff_2025.json"
+DEFAULT_TARIFF_PATH = "data/vietnam/vn_tariff_2026_decision2892.json"
 DEFAULT_REGIME_REGISTRY_PATH = "data/vietnam/vn_regime_registry_2026.json"
 DEFAULT_ROUND_TRIP_EFFICIENCY = 0.92
 DEFAULT_TECH_COST_PATH = "data/vietnam/vn_tech_costs_2025.json"

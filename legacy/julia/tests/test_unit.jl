@@ -297,7 +297,7 @@ end
         @test haskey(eu, "emissions_factor_series_lb_CO2_per_kwh")
         ef = eu["emissions_factor_series_lb_CO2_per_kwh"]
         @test length(ef) == 8760
-        @test ef[1] ≈ 1.5013 atol=1e-4
+        @test ef[1] ≈ 1.364 atol=1e-4
         @test all(v -> v ≈ ef[1], ef)  # constant series
     end
 
