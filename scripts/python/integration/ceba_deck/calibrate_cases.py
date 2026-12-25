@@ -148,79 +148,25 @@ def _flat_pv_generation_profile() -> list[float]:
     return [ANNUAL_GEN_KWH / 8760.0] * 8760
 
 
-def _bess_replacement_year_cashflow(
-    base_results: dict,
-    year: int,
-    replacement_cost_usd: float,
-) -> dict:
-    """Return a new result dict with the year-N after-tax cash flow reduced
-    by ``replacement_cost_usd`` (the BESS replacement cash outflow).
+def _metrics_from_results(results: dict, fixed_om_usd_per_year: float) -> dict:
+    """The deck's five metrics; payback counts the equity paid in year 0."""
+    outputs = results["outputs"]
+    debt_fraction = outputs["debt_fraction"]
+    equity_usd = outputs["size_of_debt_usd"] * (1.0 - debt_fraction) / debt_fraction
 
-    We approximate the BESS replacement as a direct deduction to the
-    project-return after-tax cash flow at the stated year (deck slide 23
-    hint: "year 11"). This is intentionally simple: it does not re-run the
-    whole PySAM model with a new capex. For a project where the
-    replacement is small relative to the project's lifetime revenue
-    (<10% of any one year's cash), the IRR and DSCR movement is bounded
-    and the calibration is still a meaningful consistency check.
-    """
-    aftertax_cash = list(base_results["annual_cashflows"])
-    if 1 <= year <= len(aftertax_cash):
-        aftertax_cash[year - 1]["aftertax_cashflow_usd"] -= replacement_cost_usd
-    return {**base_results, "annual_cashflows": aftertax_cash}
-
-
-def _metrics_from_results(
-    base_results: dict,
-    bess_replacement_year: int | None,
-    bess_replacement_usd: float,
-    fixed_om_usd_per_year: float,
-) -> dict:
-    """Compute the calibrated metrics (aftertax IRR, project IRR, NPV,
-    min DSCR, payback) on the (possibly BESS-shocked) cash flow."""
-    if bess_replacement_year and bess_replacement_usd > 0:
-        base_results = _bess_replacement_year_cashflow(
-            base_results, bess_replacement_year, bess_replacement_usd
-        )
-    outputs = base_results["outputs"]
-    aftertax_irr = outputs.get("project_return_aftertax_irr_fraction")
-    pretax_irr = outputs.get("project_return_pretax_irr_fraction")
-    npv_usd = outputs.get("project_return_aftertax_npv_usd")
-    min_dscr = outputs.get("min_dscr")
-
-    # Payback: first year the cumulative aftertax cash turns non-negative.
-    aftertax_series = [c["aftertax_cashflow_usd"] for c in base_results["annual_cashflows"]]
-    cumulative = 0.0
+    cumulative = -equity_usd
     payback_years: int | None = None
-    for c in aftertax_series:
-        cumulative += c
-        if cumulative > 0 and payback_years is None:
-            payback_years = aftertax_series.index(c) + 1
+    for year, row in enumerate(results["annual_cashflows"], start=1):
+        cumulative += row["aftertax_cashflow_usd"]
+        if cumulative > 0:
+            payback_years = year
             break
 
-    # DSCR — re-derive min from the (possibly shocked) cash flows + debt service.
-    # Note: PySAM's DSCR comes from pretax cash, so the BESS replacement (aftertax)
-    # shock would shift the min DSCR by `replacement_usd / debt_service`. We
-    # approximate this directly: DSCR_min_shocked = DSCR_min - replacement/debt_service.
-    raw_dscr = outputs.get("min_dscr") or 0.0
-    debt_service_yr1 = base_results["annual_cashflows"][0]["debt_service_usd"]
-    if bess_replacement_year and bess_replacement_usd > 0 and debt_service_yr1 > 0:
-        # The shock happens in year-11; debt service is 0 by then (10-yr tenor).
-        # So min DSCR in the shocked year is (replacement_revenue_year11 - replacement)
-        # / debt_service_year11 = -inf. We re-derive a minimum-DSUR style metric
-        # = (CFADS + replacement_shock_at_year) / debt_service. PySAM DSCR pretax is
-        # the simpler approximation: CFADS / debt_service. The BESS replacement is
-        # an after-tax cash outflow, so DSCR pretax should also dip.
-        replacement_year_dscr = -bess_replacement_usd / debt_service_yr1
-        min_dscr = min(raw_dscr, replacement_year_dscr)
-    else:
-        min_dscr = raw_dscr
-
     return {
-        "project_return_aftertax_irr_fraction": aftertax_irr,
-        "project_return_pretax_irr_fraction": pretax_irr,
-        "project_return_aftertax_npv_usd": npv_usd,
-        "min_dscr": min_dscr,
+        "project_return_aftertax_irr_fraction": outputs.get("project_return_aftertax_irr_fraction"),
+        "project_return_pretax_irr_fraction": outputs.get("project_return_pretax_irr_fraction"),
+        "project_return_aftertax_npv_usd": outputs.get("project_return_aftertax_npv_usd"),
+        "min_dscr": outputs.get("min_dscr"),
         "payback_years": payback_years,
         "fixed_om_usd_per_year": fixed_om_usd_per_year,
     }
@@ -262,6 +208,9 @@ def _solve_for_target_irr(
         ppa_escalation_rate_fraction=STRIKE_ESCALATION_FRACTION,
         om_escalation_rate_fraction=0.03,
         depreciation_schedule=DEPRECIATION_SCHEDULE,
+        one_off_costs_usd_by_year=(
+            {bess_replacement_year: bess_replacement_usd} if bess_replacement_year else {}
+        ),
         metadata={"case": case_id, "phase": "calibration"},
     )
 
@@ -274,10 +223,6 @@ def _solve_for_target_irr(
             results = run_single_owner_model(inputs)
         except Exception:  # noqa: BLE001
             return None
-        if bess_replacement_year and bess_replacement_usd > 0:
-            results = _bess_replacement_year_cashflow(
-                results, bess_replacement_year, bess_replacement_usd
-            )
         return results["outputs"].get("project_return_aftertax_irr_fraction")
 
     trace: list[dict] = []
@@ -372,16 +317,14 @@ def _run_full_metrics(capex_usd: float, case_id: str) -> dict:
         ppa_escalation_rate_fraction=STRIKE_ESCALATION_FRACTION,
         om_escalation_rate_fraction=0.03,
         depreciation_schedule=DEPRECIATION_SCHEDULE,
+        one_off_costs_usd_by_year=(
+            {framing["bess_replacement_year"]: framing["bess_replacement_usd"]}
+            if framing["bess_replacement_year"]
+            else {}
+        ),
         metadata={"case": case_id, "phase": "metrics_at_solved_capex"},
     )
-    base_results = run_single_owner_model(inputs)
-    metrics = _metrics_from_results(
-        base_results,
-        framing["bess_replacement_year"],
-        framing["bess_replacement_usd"],
-        fixed_om_usd_per_year=0.015 * capex_usd,
-    )
-    return metrics
+    return _metrics_from_results(run_single_owner_model(inputs), 0.015 * capex_usd)
 
 
 def _build_calibration_entry(case_id: str, cal: dict) -> dict:
