@@ -141,7 +141,9 @@ def build_saigon18_case3_bounded_opt_scenario(extracted: dict) -> dict:
             "total_rebate_per_kw": 0.0,
         },
         "ElectricUtility": {
-            "emissions_factor_series_lb_CO2_per_kwh": [0.92 * 0.453592 * (1.0 / 1000.0)]
+            "emissions_factor_series_lb_CO2_per_kwh": [
+                load_vietnam_data().emissions["grid_emission_factor_lb_CO2_per_kwh"]
+            ]
             * 8760,
         },
         "Financial": {
