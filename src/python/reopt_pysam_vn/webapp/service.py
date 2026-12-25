@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from reopt_pysam_vn.analysis.types import DealConfig
+from reopt_pysam_vn.reopt.preprocess import DEFAULT_MANIFEST
 
 __all__ = [
     "AnalysisError",
@@ -132,10 +133,16 @@ def run_analysis(
     raise AnalysisError(f"unsupported mode {mode!r}")
 
 
+def _active_policy_files() -> dict[str, str]:
+    """Versioned Vietnam data files in force, so a policy update misses the old solve cache."""
+    manifest = json.loads(Path(DEFAULT_MANIFEST).read_text(encoding="utf-8"))
+    return {key: name for key, name in manifest.items() if key != "_meta"}
+
+
 def solve_relevant_hash(deal_config: dict[str, Any]) -> str:
     """Hash of the solve-relevant DealConfig subset, for the solve cache (DEC-005).
 
-    Only ``site``/``plant``/``load`` affect the REopt solve; ``contract``/
+    Only ``site``/``plant``/``load`` and the policy data affect the REopt solve; ``contract``/
     ``finance`` only affect post-processing, so they are excluded deliberately.
     """
     relevant = {
@@ -143,6 +150,7 @@ def solve_relevant_hash(deal_config: dict[str, Any]) -> str:
         "site": deal_config.get("site", {}),
         "plant": deal_config.get("plant", {}),
         "load": deal_config.get("load", {}),
+        "policy_files": _active_policy_files(),
     }
     blob = json.dumps(relevant, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
