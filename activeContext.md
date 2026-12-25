@@ -13,18 +13,29 @@ architecture sprint (2026-09-02), rotated to
 
 ## Parked numbers (2026-12-25, branch `coop/parked-numbers`, not merged)
 
-Goal: let the owner take or leave each bug fix that moves a number. One commit per fix, each with its own test, so any one can be cherry-picked.
+Goal: let the owner take or leave each bug fix that moves a number. Each fix has its own commit and test.
 
 - [x] Re-measure every known bug, before and after
-- [x] 26 fix commits; golden files, baselines, `data/` and existing reports untouched
+- [x] Fix commits; golden files, baselines, `data/` and existing reports untouched
+- [x] Reviewed by a second Claude agent (not agy); its confirmed findings are fixed in follow-up commits
 - [ ] Owner picks the commits to take, then the affected reports are rerun or marked superseded
 
-**Open questions, no fix made**
-- `dppa_case_3.py` (`load_saigon18_cfmp_series`, `load_saigon18_fmp_series`): the source series is already in VND/kWh but is divided by 1,000. Fixing only this overstates developer income, because phase F also adds the market price to the strike.
-- Case 3 phase F and the deck calibration still include PySAM's US reference-plant charges (`zero_reference_plant_defaults=False`). Turning them off changes the developer verdict.
-- `build_saigon18_dppa_case_3_phase_c.py`: energy is priced in VND and equipment in USD, so the solved plant size is not reliable. Needs a new solve.
+**Take these together, in this order**
+- Case 3 price: `4b31ba1`, `08f4ed0`, `9a389bc`
+- Deck calibration: `fe80548`, `1aaf854`
+- Factory A demand: `5a8a13b`, `b644680`
+- Tariff comparison: `703f412`, `02c5a04`, `01339df` (never `703f412` alone: it overwrites negotiated prices)
+- Skip `ae16299` and its revert `7ea21c9`: no real run was affected
+
+**Open, no fix made**
+- `dppa_case_3.py` (`load_saigon18_cfmp_series`, `load_saigon18_fmp_series`): the source series is already in VND/kWh but is divided by 1,000. Fixing only this overpays the developer, because phase F also adds the market price and grid charge to the strike.
+- Case 3 phase F and the deck calibration include PySAM's default construction financing, sized for a plant of about 100 MW. `zero_reference_plant_defaults=True` also removes ordinary costs such as insurance and debt fees.
+- `build_saigon18_dppa_case_3_phase_c.py`: prices the battery's energy capacity at $0/kWh, and mixes VND energy prices with USD equipment costs. Needs a new solve.
+- `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
+- `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.
+- `webapp/service.py`: the solve cache does not notice a policy file edited in place.
 - `sweep_56.py`: runs 44 scenarios, not 56. Needs the deck's strike list.
-- `tou_financial_delta.py` commit message: PV output was not blank before the fix; the other five columns were.
+- `5cd052e` commit message: PV output was not blank before the fix; the other five columns were.
 
 ## Slop audit (2026-12-25)
 
