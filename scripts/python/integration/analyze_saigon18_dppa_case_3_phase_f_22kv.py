@@ -56,10 +56,13 @@ def main():
 
     pv_to_load = reopt.get("PV", {}).get("electric_to_load_series_kw", [])
     pv_to_grid = reopt.get("PV", {}).get("electric_to_grid_series_kw", [])
+    storage_to_load = reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0] * 8760
 
     if pv_to_load and pv_to_grid:
+        # The buyer pays the same price for energy that reaches it through the battery.
         generation_profile_kw = [
-            float(pv_to_load[i]) + float(pv_to_grid[i]) for i in range(8760)
+            float(pv_to_load[i]) + float(pv_to_grid[i]) + float(storage_to_load[i])
+            for i in range(8760)
         ]
     else:
         annual_gen = reopt.get("PV", {}).get(
