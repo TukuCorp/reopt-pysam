@@ -28,6 +28,10 @@ SOLAR_RESOURCE_CATALOG: dict[str, tuple[float, float]] = {
 }
 
 
+# Assumption: sunshine 150 km away is still a fair stand-in for a site.
+MAX_FALLBACK_DISTANCE_KM = 150.0
+
+
 def resource_coordinates(resource_file: Path | str) -> tuple[float, float] | None:
     """Return (latitude, longitude) for a catalogued resource file, or None."""
     name = Path(resource_file).name
@@ -131,6 +135,14 @@ def _load_nrel_env() -> tuple[str, str]:
     return api_key, email
 
 
+def _covers_site(resource_file: Path, latitude: float, longitude: float) -> bool:
+    """Whether the bundled file is near enough to stand in for this site."""
+    source = resource_coordinates(resource_file)
+    return source is not None and (
+        great_circle_km(*source, latitude, longitude) <= MAX_FALLBACK_DISTANCE_KM
+    )
+
+
 def ensure_solar_resource_file(
     *,
     latitude: float,
@@ -157,7 +169,7 @@ def ensure_solar_resource_file(
     if not force_download:
         if expected.is_file():
             return expected
-        if fallback.is_file():
+        if fallback.is_file() and _covers_site(fallback, latitude, longitude):
             return fallback
 
     from PySAM.ResourceTools import FetchResourceFiles
