@@ -44,17 +44,19 @@ def _deal(case="SOME_NEW_DEAL", **contract):
     )
 
 
-def _artifact(**kwargs):
+@pytest.fixture(scope="module")
+def artifact():
+    """One build for the tests that only read it."""
     return build_generic_offsite_artifact(
         _extracted(),
-        OrchestratorContext(deal_config=_deal(**kwargs)),
+        OrchestratorContext(
+            deal_config=_deal(settlement_mechanism="physical", strike_vnd_per_kwh=1200.0)
+        ),
     )
 
 
-def test_annual_summary_numbers_are_exact():
-    annual = _artifact(settlement_mechanism="physical", strike_vnd_per_kwh=1200.0)[
-        "base_settlement"
-    ]["annual_summary"]
+def test_annual_summary_numbers_are_exact(artifact):
+    annual = artifact["base_settlement"]["annual_summary"]
     assert annual["matched_mwh"] == 4380.0
     assert annual["buyer_cost_vnd"] == 14_016_000_000.0
     assert annual["buyer_blended_rate_vnd_kwh"] == 1600.0
@@ -62,18 +64,16 @@ def test_annual_summary_numbers_are_exact():
     assert annual["buyer_savings_vs_evn_vnd"] == 3_504_000_000.0
 
 
-def test_quality_block_flags_directional_and_sources():
-    quality = _artifact(settlement_mechanism="physical", strike_vnd_per_kwh=1200.0)["quality"]
+def test_quality_block_flags_directional_and_sources(artifact):
+    quality = artifact["quality"]
     assert quality["orchestrator"] == "generic_vn_dppa"
     assert quality["basis"] == "directional"
     assert quality["market_reference_price_type"] == "proxy_cfmp_or_fmp"
     assert quality["solar_profile_source"] == "extracted_generation_kw"
 
 
-def test_strike_sweep_spans_0_6_to_1_4_strike_in_21_steps():
-    sweep = _artifact(settlement_mechanism="physical", strike_vnd_per_kwh=1200.0)[
-        "strike_sweep"
-    ]["sweep"]
+def test_strike_sweep_spans_0_6_to_1_4_strike_in_21_steps(artifact):
+    sweep = artifact["strike_sweep"]["sweep"]
     assert len(sweep) == 21
     assert sweep[0]["strike_vnd_kwh"] == 720.0
     assert sweep[-1]["strike_vnd_kwh"] == 1680.0

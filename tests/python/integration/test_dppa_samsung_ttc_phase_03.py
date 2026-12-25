@@ -17,6 +17,14 @@ from reopt_pysam_vn.integration.dppa_samsung_ttc import (
 )
 
 
+@pytest.fixture(scope="module")
+def buyer_sweep():
+    """One buyer-only sweep for the tests that only read it."""
+    return build_samsung_ttc_strike_sweep(
+        build_samsung_ttc_extracted_inputs(), run_developer=False
+    )
+
+
 def _fake_developer_runner(inputs):
     """Deterministic stand-in for run_single_owner_model: IRR/NPV rise with PPA price."""
     ppa = float(inputs.ppa_price_input_usd_per_kwh)
@@ -29,27 +37,24 @@ def _fake_developer_runner(inputs):
     }
 
 
-def test_strike_sweep_endpoints_anchor_ceiling_and_avoided():
+def test_strike_sweep_endpoints_anchor_ceiling_and_avoided(buyer_sweep):
     ex = build_samsung_ttc_extracted_inputs()
-    sweep = build_samsung_ttc_strike_sweep(ex, run_developer=False)
-    rows = sweep["sweep"]
+    rows = buyer_sweep["sweep"]
     assert rows[0]["strike_vnd_per_kwh"] == pytest.approx(1012.0)
     assert rows[-1]["strike_vnd_per_kwh"] == pytest.approx(
         ex["benchmark"]["standard_rate_vnd_per_kwh"]
     )
-    assert sweep["strike_band"]["floor_vnd_per_kwh"] == pytest.approx(1012.0)
-    assert sweep["strike_band"]["ceiling_vnd_per_kwh"] > 1012.0
+    assert buyer_sweep["strike_band"]["floor_vnd_per_kwh"] == pytest.approx(1012.0)
+    assert buyer_sweep["strike_band"]["ceiling_vnd_per_kwh"] > 1012.0
 
 
-def test_buyer_premium_monotonic_in_strike():
-    ex = build_samsung_ttc_extracted_inputs()
-    sweep = build_samsung_ttc_strike_sweep(ex, run_developer=False)
-    deltas = [r["buyer_minus_benchmark_vnd"] for r in sweep["sweep"]]
+def test_buyer_premium_monotonic_in_strike(buyer_sweep):
+    deltas = [r["buyer_minus_benchmark_vnd"] for r in buyer_sweep["sweep"]]
     # Higher strike => buyer pays more => buyer-minus-benchmark strictly increases.
     assert all(b > a for a, b in itertools.pairwise(deltas))
     # At the base strike (Southern ceiling 1,012) the buyer saves vs EVN.
-    assert sweep["sweep"][0]["buyer_minus_benchmark_vnd"] < 0
-    assert sweep["sweep"][0]["buyer_passes"] is True
+    assert buyer_sweep["sweep"][0]["buyer_minus_benchmark_vnd"] < 0
+    assert buyer_sweep["sweep"][0]["buyer_passes"] is True
 
 
 def test_developer_screen_with_injected_runner():
@@ -85,12 +90,10 @@ def test_adder_sensitivity_flips_buyer_to_premium():
     assert risk["quality"]["basis"] == "directional"
 
 
-def test_strike_sweep_directional_flags():
-    ex = build_samsung_ttc_extracted_inputs()
-    sweep = build_samsung_ttc_strike_sweep(ex, run_developer=False)
-    assert sweep["quality"]["basis"] == "directional"
-    assert sweep["quality"]["market_reference_price_type"] == "proxy_cfmp_or_fmp"
-    assert sweep["quality"]["solar_profile_source"].split("_")[0] in (
+def test_strike_sweep_directional_flags(buyer_sweep):
+    assert buyer_sweep["quality"]["basis"] == "directional"
+    assert buyer_sweep["quality"]["market_reference_price_type"] == "proxy_cfmp_or_fmp"
+    assert buyer_sweep["quality"]["solar_profile_source"].split("_")[0] in (
         "pvwatts",
         "synthetic",
     )
