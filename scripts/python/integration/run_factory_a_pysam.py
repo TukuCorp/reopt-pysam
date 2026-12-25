@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -160,6 +161,11 @@ def _compute_demand_charge_savings(
     }
 
 
+def residual_grid_kw(loads_kw: list[float], served_kw: list[float]) -> list[float]:
+    """Hourly grid import left after on-site solar and battery serve the load."""
+    return [max(0.0, kw - s) for kw, s in zip(loads_kw, served_kw, strict=True)]
+
+
 def run_all_cases() -> dict[str, dict]:
     vn = load_vietnam_data()
     tariff = vn.tariff
@@ -169,7 +175,10 @@ def run_all_cases() -> dict[str, dict]:
     for case_id in ["case_1", "case_2", "case_3", "case_4"]:
         print(f"\n--- {case_id}: {SLIDE_REFERENCE[case_id]['label']} ---")
         inputs = _build_inputs_for_case(case_id, loads_kw, tariff)
-        result = run_pvwatts_battery_single_owner_model(inputs)
+        result = run_pvwatts_battery_single_owner_model(
+            replace(inputs, include_hourly_served_load=True)
+        )
+        hourly_served_kw = result.pop("hourly_served_load_kw")
 
         # Extract equity IRR and DSCR from annual cashflows
         cashflows = result.get("annual_cashflows", [])
@@ -202,17 +211,7 @@ def run_all_cases() -> dict[str, dict]:
 
         # Case 3: add demand-charge savings
         if case_id == "case_3":
-            # Approximate grid-to-load from PySAM energy balance
-            grid_to_load = [
-                max(0.0, kw - s)
-                for kw, s in zip(
-                    loads_kw,
-                    [
-                        energy.get("annual_matched_load_kwh", 0) / 8760.0
-                    ]
-                    * 8760,
-                )
-            ]
+            grid_to_load = residual_grid_kw(loads_kw, hourly_served_kw)
             dc_slide = _compute_demand_charge_savings(
                 grid_to_load, loads_kw, CAPACITY_CHARGE_SLIDE_VND_PER_KW_MONTH
             )
