@@ -44,8 +44,9 @@ def _build_tou_from_tariff_assumptions(assumptions: dict) -> list[float]:
     for hour in range(8760):
         day = hour // 24
         h = hour % 24
-        weekday = day % 7 < 5
-        if weekday:
+        # EVN peak hours apply Monday to Saturday; the 2024 series starts on a Monday.
+        peak_day = day % 7 < 6
+        if peak_day:
             if 9 <= h < 12 or 17 <= h < 20:
                 tou.append(peak)
             elif 22 <= h or h < 4:
