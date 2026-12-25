@@ -489,7 +489,10 @@ def run_pvwatts_battery_single_owner_model(
                         batt_model.Outputs.system_to_load[:8760],
                         batt_model.Outputs.batt_to_load[:8760],
                     )
-                ]
+                ],
+                "hourly_grid_to_battery_kw": [
+                    float(kw) for kw in batt_model.Outputs.grid_to_batt[:8760]
+                ],
             }
             if inputs.include_hourly_served_load
             else {}

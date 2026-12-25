@@ -7,8 +7,10 @@ import pytest
 from scripts.python.integration import run_factory_a_pysam
 
 
-def test_residual_grid_is_hourly():
-    assert run_factory_a_pysam.residual_grid_kw([10.0, 10.0], [8.0, 0.0]) == [2.0, 10.0]
+def test_residual_grid_is_hourly_and_includes_battery_charging():
+    grid = run_factory_a_pysam.residual_grid_kw([10.0, 10.0], [8.0, 0.0], [0.0, 3.0])
+
+    assert grid == [2.0, 13.0]
 
 
 def test_model_can_return_hourly_served_load():
@@ -25,6 +27,6 @@ def test_model_can_return_hourly_served_load():
     result = pvwatts_battery.run_pvwatts_battery_single_owner_model(inputs)
 
     served = result.pop("hourly_served_load_kw")
-    assert len(served) == 8760
+    assert len(served) == len(result.pop("hourly_grid_to_battery_kw")) == 8760
     assert min(served[:5]) < max(served)
     assert sum(served) == pytest.approx(result["energy_summary"]["annual_matched_load_kwh"], rel=0.01)

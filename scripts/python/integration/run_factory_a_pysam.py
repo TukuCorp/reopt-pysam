@@ -161,9 +161,14 @@ def _compute_demand_charge_savings(
     }
 
 
-def residual_grid_kw(loads_kw: list[float], served_kw: list[float]) -> list[float]:
-    """Hourly grid import left after on-site solar and battery serve the load."""
-    return [max(0.0, kw - s) for kw, s in zip(loads_kw, served_kw, strict=True)]
+def residual_grid_kw(
+    loads_kw: list[float], served_kw: list[float], charging_kw: list[float]
+) -> list[float]:
+    """Hourly grid import at the meter: load not served on site, plus battery charging."""
+    return [
+        max(0.0, kw - s) + c
+        for kw, s, c in zip(loads_kw, served_kw, charging_kw, strict=True)
+    ]
 
 
 def run_all_cases() -> dict[str, dict]:
@@ -179,6 +184,7 @@ def run_all_cases() -> dict[str, dict]:
             replace(inputs, include_hourly_served_load=True)
         )
         hourly_served_kw = result.pop("hourly_served_load_kw")
+        hourly_charging_kw = result.pop("hourly_grid_to_battery_kw")
 
         # Extract equity IRR and DSCR from annual cashflows
         cashflows = result.get("annual_cashflows", [])
@@ -211,7 +217,7 @@ def run_all_cases() -> dict[str, dict]:
 
         # Case 3: add demand-charge savings
         if case_id == "case_3":
-            grid_to_load = residual_grid_kw(loads_kw, hourly_served_kw)
+            grid_to_load = residual_grid_kw(loads_kw, hourly_served_kw, hourly_charging_kw)
             dc_slide = _compute_demand_charge_savings(
                 grid_to_load, loads_kw, CAPACITY_CHARGE_SLIDE_VND_PER_KW_MONTH
             )
