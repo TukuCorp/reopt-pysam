@@ -151,13 +151,10 @@ def _flat_pv_generation_profile() -> list[float]:
 def _metrics_from_results(results: dict, fixed_om_usd_per_year: float) -> dict:
     """The deck's five metrics; payback counts the equity paid in year 0."""
     outputs = results["outputs"]
-    debt_fraction = outputs["debt_fraction"]
-    equity_usd = outputs["size_of_debt_usd"] * (1.0 - debt_fraction) / debt_fraction
-
-    cumulative = -equity_usd
+    cumulative = 0.0
     payback_years: int | None = None
-    for year, row in enumerate(results["annual_cashflows"], start=1):
-        cumulative += row["aftertax_cashflow_usd"]
+    for year, cash_usd in enumerate(results["equity_aftertax_return_usd"]):
+        cumulative += cash_usd
         if cumulative > 0:
             payback_years = year
             break

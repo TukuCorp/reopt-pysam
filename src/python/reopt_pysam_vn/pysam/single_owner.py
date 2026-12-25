@@ -274,6 +274,12 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
         },
         "case": dict(inputs.metadata),
         "outputs": extract_single_owner_outputs(financial_model),
+        # Equity cash flow after income tax, year 0 first. The yearly table's
+        # ``aftertax_cashflow_usd`` is SAM's cash line, which leaves income tax out.
+        "equity_aftertax_return_usd": [
+            float(v)
+            for v in financial_model.Outputs.cf_project_return_aftertax[: analysis_years + 1]
+        ],
         "annual_cashflows": build_annual_cashflow_table(
             analysis_years,
             revenue,

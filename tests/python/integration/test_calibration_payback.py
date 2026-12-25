@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy_financial as npf
 import pytest
 from reopt_pysam_vn.pysam.single_owner import SingleOwnerInputs, run_single_owner_model
 
@@ -9,12 +10,16 @@ from scripts.python.integration.ceba_deck import calibrate_cases as cal
 
 
 def test_payback_counts_the_equity():
-    results = {
-        "outputs": {"size_of_debt_usd": 700.0, "debt_fraction": 0.7},
-        "annual_cashflows": [{"aftertax_cashflow_usd": 100.0}] * 6,
-    }
+    results = {"outputs": {}, "equity_aftertax_return_usd": [-300.0] + [100.0] * 6}
 
     assert cal._metrics_from_results(results, 0.0)["payback_years"] == 4
+
+
+def test_the_payback_series_is_after_income_tax():
+    result = run_single_owner_model(SingleOwnerInputs(system_capacity_kw=1_000.0, ppa_price_input_usd_per_kwh=0.12))
+
+    irr = result["outputs"]["project_return_aftertax_irr_fraction"]
+    assert npf.irr(result["equity_aftertax_return_usd"]) == pytest.approx(irr, abs=1e-4)
 
 
 def _npv(one_off):
