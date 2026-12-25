@@ -60,13 +60,14 @@ def compute_controller_dispatch(
     bess_soc = [bess_kwh * CONTROLLER_DOD] * n
     bess_to_load = [0.0] * n
     bess_to_grid = [0.0] * n
+    annual_charged = 0.0
     cur_soc = bess_kwh * CONTROLLER_DOD
 
     if pv_production_series is None:
         solar_fraction = 0.4
         peak_solar_hour = 12
         pv_series = [
-            max(0.0, pv_kw * solar_fraction * (1.0 - abs(h - peak_solar_hour) / 6.0))
+            max(0.0, pv_kw * solar_fraction * (1.0 - abs(h % 24 - peak_solar_hour) / 6.0))
             for h in range(n)
         ]
     else:
@@ -82,6 +83,7 @@ def compute_controller_dispatch(
             available_capacity = bess_kwh - cur_soc
             charge_kw = min(bess_kw, available_capacity / 1.0, excess)
             cur_soc += charge_kw
+            annual_charged += charge_kw
             bess_soc[h] = cur_soc
             bess_to_load[h] = 0.0
             bess_to_grid[h] = 0.0
@@ -97,7 +99,6 @@ def compute_controller_dispatch(
             bess_to_grid[h] = 0.0
 
     annual_discharged = sum(bess_to_load)
-    annual_charged = sum(bess_to_grid)
     annual_pv_gen = sum(pv_series)
     annual_load = sum(load)
 
