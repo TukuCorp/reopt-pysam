@@ -1,8 +1,8 @@
 """
 Multi-parameter sensitivity sweep for REopt deal evaluation.
 
-Given a solved REopt result, sweeps across strike price, debt fraction,
-interest rate, and FMP. Outputs a CSV matrix of equity IRR × parameter
+Given a solved REopt result, sweeps across strike price, debt fraction
+and interest rate. Outputs a CSV matrix of equity IRR × parameter
 combinations.
 
 Usage:
@@ -23,10 +23,10 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "src" / "python"))
-
-
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
+
+from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
 
 
 def load_config(config_path: str | None) -> dict:
@@ -42,10 +42,15 @@ def extract_base_ebitda(results: dict, analysis_years: int = 20) -> list[float]:
     npv = fin.get("npv", 0)
     _capital_cost = fin.get("initial_capital_costs", 0)
 
+    # REopt reports the project's year-one operating saving (bill saving less O&M) directly.
+    operating_savings = fin.get("year_one_total_operating_cost_savings_before_tax")
+
     base_cost = results.get("ElectricTariff", {}).get("year_one_energy_cost_before", 0)
     with_solar = results.get("ElectricTariff", {}).get("year_one_energy_cost_after", 0)
 
-    if base_cost and with_solar:
+    if operating_savings is not None:
+        year_one_savings = operating_savings
+    elif base_cost and with_solar:
         year_one_savings = base_cost - with_solar
     elif lcc and npv:
         year_one_savings = abs(npv) / analysis_years if analysis_years > 0 else 0
@@ -56,6 +61,31 @@ def extract_base_ebitda(results: dict, analysis_years: int = 20) -> list[float]:
     for y in range(analysis_years):
         ebitda.append(year_one_savings * (1.05 ** y))
     return ebitda
+
+
+def delivered_kwh(results: dict) -> float:
+    """Year-one kWh the project sells to the factory: solar and battery energy that serves load."""
+    pv = results.get("PV", {})
+    blocks = pv if isinstance(pv, list) else [pv]
+    solar = sum(sum(b.get("electric_to_load_series_kw", [])) for b in blocks)
+    storage = sum(results.get("ElectricStorage", {}).get("storage_to_load_series_kw", []))
+    return float(solar + storage)
+
+
+def strike_ebitda(
+    strike_vnd_per_kwh: float,
+    kwh: float,
+    om_usd: float,
+    exchange_rate: float,
+    analysis_years: int = 20,
+) -> list[float]:
+    """Developer EBITDA at one strike, grown 5% a year like ``extract_base_ebitda``.
+
+    Assumption: the developer keeps the strike on every delivered kWh, so FMP does not
+    move its revenue (under a CfD the settlement returns the market leg to the strike).
+    """
+    year_one = strike_vnd_per_kwh / exchange_rate * kwh - om_usd
+    return [year_one * 1.05**y for y in range(analysis_years)]
 
 
 def compute_equity_irr(
@@ -119,9 +149,6 @@ def main():
     parser.add_argument("--rate-min", type=float, default=None)
     parser.add_argument("--rate-max", type=float, default=None)
     parser.add_argument("--rate-step", type=float, default=None)
-    parser.add_argument("--fmp-min", type=float, default=None)
-    parser.add_argument("--fmp-max", type=float, default=None)
-    parser.add_argument("--fmp-step", type=float, default=None)
 
     parser.add_argument("--top-n", type=int, default=None,
                         help="Show only top N combinations by IRR delta")
@@ -153,23 +180,20 @@ def main():
             args.rate_step or sweep_range.get("interest_rate", {}).get("step", 0.005),
         )
     )]
-    fmp_range = range(
-        int(args.fmp_min or sweep_range.get("fmp_vnd_per_kwh", {}).get("min", 1400)),
-        int(args.fmp_max or sweep_range.get("fmp_vnd_per_kwh", {}).get("max", 2000)) + 1,
-        int(args.fmp_step or sweep_range.get("fmp_vnd_per_kwh", {}).get("step", 100)),
-    )
-    fmp_range = list(fmp_range)
 
     debt_cfg = cfg.get("debt_terms", {})
     analysis_cfg = cfg.get("analysis", {})
     capex = results.get("Financial", {}).get("initial_capital_costs", 49_510_000.0)
 
-    ebitda = extract_base_ebitda(results, analysis_cfg.get("analysis_years", 20))
+    kwh = delivered_kwh(results)
+    om_usd = results.get("Financial", {}).get("year_one_om_costs_before_tax", 0.0)
+    exchange_rate = load_vietnam_data().exchange_rate
     debt_tenor = debt_cfg.get("debt_tenor_years", 10)
     analysis_years = analysis_cfg.get("analysis_years", 20)
 
     rows = []
     for strike in strike_range:
+        ebitda = strike_ebitda(strike, kwh, om_usd, exchange_rate, analysis_years)
         for debt_frac in debt_range:
             for int_rate in rate_range:
                 irr_result = compute_equity_irr(
