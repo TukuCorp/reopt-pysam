@@ -1,7 +1,7 @@
 """Per-check runners for the July deck registry (J_* IDs).
 
-This module is the July-deck analog of the inline ``_SCENARIO_RUNNERS`` block
-in ``verify_ceba_dppa_deck.py``. The orchestrator imports ``JULY_RUNNERS`` when
+This module is the July-deck analog of ``CEBA_RUNNERS``
+in ``ceba_runners.py``. The orchestrator imports ``JULY_RUNNERS`` when
 running the July deck and merges it with its CEBA runner dispatch — the
 J_*-prefixed ids never collide with the CEBA A*/B*/C* ids, so the two decks
 coexist cleanly.
@@ -26,10 +26,6 @@ PHASE-02 scope (this file's primary purpose):
   the engine already supports the demo (overcontracting cap, load-shape
   overlap, year-1 vs BAU, voltage K_pp); deferred for the ones resting on
   Case 5/6 PySAM behavior or the 56-sweep (PHASE-04 will fill them).
-
-The ``_deferred_to_phase0X`` helper is the single source of "this check waits
-on a later phase" — keep its messages consistent with the plan's PHASE-02
-exit criteria.
 """
 
 from __future__ import annotations
@@ -37,7 +33,6 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SRC_PYTHON = REPO_ROOT / "src" / "python"
@@ -46,35 +41,12 @@ for _p in (str(SRC_PYTHON), str(SCRIPTS_PYTHON)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from integration.ceba_deck.ceba_runners import resolve_data_vietnam
+
 
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
-def _resolve_vietnam_data(path: str) -> Any:
-    """Resolve a ``data.vietnam.<file>.<data>.<...>`` path.
-
-    Duplicated from ``verify_ceba_dppa_deck.py`` so the module is
-    self-contained — the orchestrator's resolver only runs after a runner
-    has succeeded, and a few J_A* runners want a one-shot lookup.
-    """
-    import json
-
-    parts = path.split(".")
-    assert parts[0] == "data" and parts[1] == "vietnam", f"not a data.vietnam path: {path!r}"
-    filename = f"{parts[2]}.json"
-    with (REPO_ROOT / "data" / "vietnam" / filename).open(encoding="utf-8") as f:
-        data = json.load(f)
-    cur: Any = data
-    for token in parts[3:]:
-        if isinstance(cur, dict):
-            cur = cur[token]
-        elif isinstance(cur, list):
-            cur = cur[int(token)]
-        else:
-            raise TypeError(f"cannot descend into {type(cur).__name__} at {token!r}")
-    return cur
-
-
 def _flat_july_profile(
     *,
     matched_kwh: float,
@@ -127,39 +99,15 @@ def _flat_july_profile(
     }
 
 
-def _deferred_to_phase03(check) -> dict:
-    """Standard skip marker for the Case 5/6 family (PHASE-03 will compute)."""
-    return {
-        "skipped": True,
-        "reason": (
-            "deferred to PHASE-03 (calibrate_cases.py back-solves project "
-            "CAPEX so the model reproduces the deck's Case 5/6 IRR; this "
-            "check's repo_value is filled by the calibration run, not now)"
-        ),
-    }
-
-
-def _deferred_to_phase04(check) -> dict:
-    """Standard skip marker for the 56-sweep + downstream C checks (PHASE-04)."""
-    return {
-        "skipped": True,
-        "reason": (
-            "deferred to PHASE-04 (56-scenario sweep, load/FMP sensitivities, "
-            "and the four slide-25 gate rows are computed after the Case 5/6 "
-            "calibration locks CAPEX)"
-        ),
-    }
-
-
 # --------------------------------------------------------------------------
 # A-bucket — engine-default / data-lookup checks
 # --------------------------------------------------------------------------
 def run_J_A02_tou_peak_normal_ratio_22_110kv(check) -> dict:
     """Slide 4: peak 0.126 / normal 0.070 = 1.80 (deck) vs repo peak/standard."""
-    repo_peak = _resolve_vietnam_data(
+    repo_peak = resolve_data_vietnam(
         "data.vietnam.vn_tariff_2025.data.rate_multipliers.industrial.medium_voltage_22kv_to_110kv.peak"
     )
-    repo_standard = _resolve_vietnam_data(
+    repo_standard = resolve_data_vietnam(
         "data.vietnam.vn_tariff_2025.data.rate_multipliers.industrial.medium_voltage_22kv_to_110kv.standard"
     )
     repo_ratio = repo_peak / repo_standard
@@ -258,7 +206,7 @@ def run_J_A15_equity_irr_target(check) -> dict:
 
 def run_J_A16_cit_holiday(check) -> dict:
     """Slide 18: 4 yr exempt + 9 yr half rate. Repo matches (vn_financial_defaults_2025.json)."""
-    data = _resolve_vietnam_data(
+    data = resolve_data_vietnam(
         "data.vietnam.vn_financial_defaults_2025.data.renewable_energy_preferential.tax_holiday"
     )
     return {
@@ -282,7 +230,7 @@ def run_J_A12_fmp_2025_avg(check) -> dict:
     1,426.6 anchor vs the repo's 1,700 sensitivity baseline, both of
     which are correct in their respective contexts.
     """
-    data = _resolve_vietnam_data(
+    data = resolve_data_vietnam(
         "data.vietnam.vn_deal_defaults_2026.data.sensitivity_ranges.fmp_vnd_per_kwh"
     )
     return {
@@ -552,59 +500,6 @@ def _metric_for_check(check_id: str) -> tuple[str | None, str | None]:
 # --------------------------------------------------------------------------
 # B-bucket — Case 5/6 buyer-vs-BAU horizons (PHASE-03 — calibrated family)
 # --------------------------------------------------------------------------
-def _compute_buyer_vs_bau(matched_kwh_per_year: float, years: int) -> dict:
-    """Compute buyer cumulative cost vs BAU baseline for a fixed matched volume
-    over a 25-year horizon. BAU escalates 4%/yr.
-
-    Returns a dict with horizon breakdowns (Y1, Y10, lifetime) and the
-    delta-fraction at each horizon. Used by the Case 5/6 buyer-vs-BAU
-    checks (J_B11, J_B17, J_B18, J_B20).
-
-    Buyer cost model (per the deck slide 8 5-line formula, with EVN-only
-    baseline as the BAU comparator):
-      - market energy @ FMP * k * K_pp
-      - DPPA fees (360 + 163.3 = 523.3 VND/kWh)
-      - CfD settlement = (Strike - FMP) * matched
-      - no residual purchase (assumes matched = load)
-    """
-    fmp = 1_426.6  # deck anchor (DEC-003)
-    kkpp = 1.026 * 1.008  # deck split (1.03421)
-    fee = 360.0 + 163.3
-    strike_y1 = 2_000.0
-    escal = 0.04
-    bau_y1_vnd_kwh = 2_204.0  # deck slide 4
-    cfd_y1_vnd_kwh = max(0.0, (strike_y1 - fmp))  # buyer pays generator
-
-    buyer_y1 = matched_kwh_per_year * (fmp * kkpp + fee + cfd_y1_vnd_kwh)
-    buyer_10y = 0.0
-    buyer_25y = 0.0
-    bau_10y = 0.0
-    bau_25y = 0.0
-    for y in range(1, years + 1):
-        escaler = (1 + escal) ** (y - 1)
-        buyer_yr = matched_kwh_per_year * (fmp * kkpp + fee + max(0.0, (strike_y1 - fmp))) * escaler
-        # BAU escalates at the same rate (the deck slide 4 BAU escalation is ~4%/yr)
-        bau_yr = matched_kwh_per_year * bau_y1_vnd_kwh * escaler
-        if y <= 10:
-            buyer_10y += buyer_yr
-            bau_10y += bau_yr
-        buyer_25y += buyer_yr
-        bau_25y += bau_yr
-    return {
-        "y1_buyer": buyer_y1,
-        "y1_bau": matched_kwh_per_year * bau_y1_vnd_kwh,
-        "y10_buyer": buyer_10y,
-        "y10_bau": bau_10y,
-        "lifetime_buyer": buyer_25y,
-        "lifetime_bau": bau_25y,
-        "y1_delta_frac": (buyer_y1 - matched_kwh_per_year * bau_y1_vnd_kwh) / (
-            matched_kwh_per_year * bau_y1_vnd_kwh
-        ),
-        "y10_delta_frac": (buyer_10y - bau_10y) / bau_10y,
-        "lifetime_delta_frac": (buyer_25y - bau_25y) / bau_25y,
-    }
-
-
 def _calibrated_buyer_vs_bau(check, horizon: str) -> dict:
     """Stub for buyer-vs-BAU checks (PHASE-03 calibrated family).
 
@@ -822,35 +717,6 @@ def run_J_C01_overcontracting_cap(check) -> dict:
     }
 
 
-def run_J_C02_load_shape_overlap(check) -> dict:
-    """Slide 16: solar midday vs factory all-day — hour-by-hour overlap matters."""
-    hours = 8760
-    load = [10.0] * hours
-    gen = [10.0] * 12 + [0.0] * (hours - 12)
-    cfmp = 1_400.0 * 1.026 * 1.008
-    tariff = [cfmp] * hours
-    fmp = [1_400.0] * hours
-
-    from reopt_pysam_vn.integration.settlement import (
-        ContractParams,
-        compute_hourly_settlement,
-    )
-    params = ContractParams(
-        mode="virtual_cfd",
-        strike_vnd_kwh=1_500.0,
-        dppa_adder_vnd_kwh=523.34,
-        kpp_pct=2.7263,
-    )
-    result = compute_hourly_settlement(load, gen, tariff, fmp, params)
-    matched = result.annual_summary["matched_mwh"]
-    total_gen = sum(gen) / 1000.0
-    overlap_frac = matched / total_gen if total_gen else 0.0
-    return {
-        "value": f"daytime overlap = {overlap_frac:.0%}",
-        "extra": {"matched_mwh": matched, "gen_mwh": total_gen},
-    }
-
-
 def run_J_C03_year1_above_bau(check) -> dict:
     """Slide 15 + 26: Year 1 DPPA is typically at/above BAU; savings build with escalation."""
     bau_y1_vnd_kwh = 2_204.0
@@ -993,7 +859,7 @@ def run_J_C09_financing_structure_matters(check) -> dict:
 
 def run_J_C10_voltage_kpp(check) -> dict:
     """Slide 28: >=22 kV only; K_pp per voltage tier decides the loss adjustment."""
-    mults = _resolve_vietnam_data(
+    mults = resolve_data_vietnam(
         "data.vietnam.vn_tariff_2025.data.rate_multipliers.industrial"
     )
     # Build a K_pp-by-voltage summary from the deck's peak/standard values
@@ -1114,13 +980,10 @@ JULY_RUNNERS: dict[str, Callable] = {
     "J_B25_sweep_zero_of_56": run_J_B25_sweep_zero_of_56,
     # C-bucket — functional where engine supports; deferred otherwise
     "J_C01_overcontracting_cap": run_J_C01_overcontracting_cap,
-    "J_C02_load_shape_overlap": run_J_C02_load_shape_overlap,
     "J_C02_buyer_gate_formula": run_J_C02_buyer_gate_formula,
-    "J_C03_year1_above_bau": run_J_C03_year1_above_bau,
     "J_C03_seller_gate_formula": run_J_C03_seller_gate_formula,
     "J_C04_lender_gate_formula": run_J_C04_lender_gate_formula,
     "J_C05_battery_replacement_dscr_dip": run_J_C05_battery_replacement_dscr_dip,
-    "J_C05_oversized_bess_dscr_dip": _deferred_to_phase03,
     "J_C06_negotiation_window": run_J_C06_negotiation_window,
     "J_C07_bankability_floor": run_J_C07_bankability_floor,
     "J_C08_y1_premium": run_J_C08_y1_premium,

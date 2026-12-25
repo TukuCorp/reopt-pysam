@@ -120,3 +120,14 @@ def test_regulatory_watch_rows_are_not_overdue():
     assert not overdue, "regulatory-watch rows are overdue; refresh the policy data or the review date: " + "; ".join(
         f"{key} -> {date}" for key, date in overdue
     )
+
+
+def test_no_python_file_is_over_a_thousand_lines():
+    """Split a file that nears the cap by responsibility."""
+    too_long = {
+        str(path.relative_to(REPO_ROOT)): count
+        for folder in ("src", "scripts", "tests")
+        for path in (REPO_ROOT / folder).rglob("*.py")
+        if (count := len(path.read_text(encoding="utf-8").splitlines())) > 1000
+    }
+    assert not too_long
