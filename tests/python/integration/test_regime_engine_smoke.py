@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
+from reopt_pysam_vn.reopt import regime_runner
 from reopt_pysam_vn.reopt.regime_runner import (
     build_regime_matrix,
     canonicalize_for_hash,
@@ -102,3 +104,29 @@ def test_cached_run_is_reused_when_manifest_is_successful(tmp_path: Path):
     assert first_runs[0]["scenario_hash"] == second_runs[0]["scenario_hash"]
     assert second_manifest["cache_hit"] is True
     assert second_manifest["status"] == first_manifest["status"]
+
+
+def test_a_no_solve_run_does_not_stand_in_for_a_solve(tmp_path: Path, monkeypatch):
+    solves = []
+
+    def fake_julia(_scenario, result_dir, solve):
+        solves.append(solve)
+        if solve:
+            (Path(result_dir) / "reopt-results.json").write_text("{}", encoding="utf-8")
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    monkeypatch.setattr(regime_runner, "_run_julia_scenario", fake_julia)
+
+    def run(solve):
+        [result] = build_regime_matrix(
+            scenario_path=REPO_ROOT / "scenarios" / "templates" / "vn_industrial_pv_storage.json",
+            regime_ids=["decision_963_2026_current"],
+            assumption_set_ids=["base"],
+            generated_root=tmp_path / "generated",
+            result_store_root=tmp_path / "results",
+            solve=solve,
+        )
+        return result["manifest"]["status"]
+
+    assert [run(False), run(False), run(True), run(True)] == ["scenario_built_no_solve", "cached", "optimal", "cached"]
+    assert solves == [False, True]

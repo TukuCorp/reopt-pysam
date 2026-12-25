@@ -4,13 +4,14 @@ Generate report-skill-compatible HTML reports for each North Thuan phase.
 
 import argparse
 import json
-import re
 from pathlib import Path
 
 from reopt_pysam_vn.common.report_blocks import (
     render_column,
     render_tools_table,
+    slugify,
 )
+from reopt_pysam_vn.common.reporting import write_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-03-31"
@@ -20,12 +21,6 @@ REPO = REPO_ROOT.name
 
 def load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def slugify(text: str) -> str:
-    text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", "-", text)
-    return text.strip("-") or "phase-report"
 
 
 def render_open_questions(items: list[str]) -> str:
@@ -59,25 +54,22 @@ def render_chart(
     )
 
 
-def render_report(template: str, phase: dict, output_dir: Path) -> Path:
-    html = template
-    for token, value in {
-        "{{PHASE_NAME}}": phase["phase_name"],
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT,
-        "{{REPO}}": REPO,
-        "{{INPUT_OUTPUT_CONTENT}}": phase["input_output_html"],
-        "{{MERMAID_DIAGRAM}}": phase["mermaid"],
-        "{{TOOLS_METHODS}}": phase["tools_html"],
-        "{{CHARTS_SECTION}}": phase["charts_html"],
-        "{{OPEN_QUESTIONS}}": phase["open_questions_html"],
-    }.items():
-        html = html.replace(token, value)
-
-    filename = f"{REPORT_DATE}-{slugify(phase['phase_name'])}.html"
-    output_path = output_dir / filename
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
+def write_phase(phase: dict, output_dir: Path, template: Path | None = None) -> Path:
+    return write_report(
+        output_dir / f"{REPORT_DATE}-{slugify(phase['phase_name'])}.html",
+        {
+            "PHASE_NAME": phase["phase_name"],
+            "DATE": REPORT_DATE,
+            "PROJECT": PROJECT,
+            "REPO": REPO,
+            "INPUT_OUTPUT_CONTENT": phase["input_output_html"],
+            "MERMAID_DIAGRAM": phase["mermaid"],
+            "TOOLS_METHODS": phase["tools_html"],
+            "CHARTS_SECTION": phase["charts_html"],
+            "OPEN_QUESTIONS": phase["open_questions_html"],
+        },
+        template=template,
+    )
 
 
 def build_phases() -> list[dict]:
@@ -514,12 +506,10 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    template = Path(args.template).read_text(encoding="utf-8")
     output_dir = REPO_ROOT / args.outdir
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     for phase in build_phases():
-        out_path = render_report(template, phase, output_dir)
+        out_path = write_phase(phase, output_dir, Path(args.template))
         print(f"Generated phase report: {out_path}")
 
 

@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         "calibration_note": (
             "PHASE-03 calibration did not converge (monotonic miss: model "
             "returns null IRR across the entire CAPEX range explored). "
-            "Sweep runs at a reference CAPEX of ${args.capex:,.0f} USD "
+            f"Sweep runs at a reference CAPEX of ${args.capex:,.0f} USD "
             "(scaled by contract_volume_pct). The gate behavior reported "
             "below characterizes the project at this basis; it does NOT "
             "match the deck's Case 5/6 framing because the deck's stated "

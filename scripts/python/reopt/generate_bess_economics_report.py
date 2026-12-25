@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 TEMPLATE_HTML = r"""<!DOCTYPE html>
@@ -313,7 +314,7 @@ def main():
         title=title,
         subtitle=subtitle,
         data_json=json.dumps(data, indent=2),
-        date=Path(args.input).stat().st_mtime,
+        date=datetime.fromtimestamp(Path(args.input).stat().st_mtime, tz=timezone.utc).date().isoformat(),
     )
 
     out_path = Path(args.output)

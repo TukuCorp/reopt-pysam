@@ -56,6 +56,9 @@ def build_phase_cde_html() -> str:
     bess_kw = physical.get("bess_power_kw", 0)
     bess_kwh = physical.get("bess_energy_kwh", 0)
     storage_ok = physical.get("storage_floor_respected", False)
+    floor_failure = "" if storage_ok else (
+        '<div class="alert alert-fail" style="margin-top:10px;"><strong>Storage floor FAILED</strong> — BESS=0kW confirms the exact anti-regression failure Case 3 is designed to prevent with mandatory min_kw/min_kwh floor.</div>'
+    )
 
     matched = settlement.get("matched_quantity_kwh", 0)
     shortfall = settlement.get("shortfall_quantity_kwh", 0)
@@ -255,7 +258,7 @@ def build_phase_cde_html() -> str:
   <div style="margin-top:18px;">
     <div class="alert alert-warn"><strong>REopt location warnings:</strong> EASIUR, AVERT, Cambium failures expected for Vietnam coordinates outside US grid.</div>
     <div class="alert alert-warn" style="margin-top:10px;"><strong>Bounded-opt solve timed out</strong> (600s). Scenario validated pre-solve. Existing 2026-03-23 results used for Phase C/D analysis.</div>
-    <div class="alert alert-fail" style="margin-top:10px;"><strong>Storage floor FAILED</strong> — BESS=0kW confirms the exact anti-regression failure Case 3 is designed to prevent with mandatory min_kw/min_kwh floor.</div>
+    {floor_failure}
   </div>
 </section>
 

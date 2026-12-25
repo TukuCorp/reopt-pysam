@@ -1,5 +1,9 @@
+import traceback
 import unittest
+from unittest.mock import patch
 
+import requests
+from reopt_pysam_vn.reopt import preprocess
 from reopt_pysam_vn.reopt.sanitize import redact_sensitive_fields
 
 
@@ -30,3 +34,25 @@ class TestApiResultSanitization(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestApiKeyStaysOutOfErrors(unittest.TestCase):
+    def test_http_error_text_hides_the_key(self):
+        reply = requests.Response()
+        reply.status_code = 403
+        reply.url = "https://example.test/job/?api_key=s3cret"
+        with (
+            patch.object(preprocess.requests, "post", return_value=reply),
+            self.assertRaises(requests.HTTPError) as caught,
+        ):
+            preprocess.run_vietnam_reopt({}, "s3cret", apply_defaults=False)
+        self.assertNotIn("s3cret", "".join(traceback.format_exception(caught.exception)))
+
+    def test_connection_error_text_hides_the_key(self):
+        failure = requests.ConnectionError("Max retries exceeded with url: /job/?api_key=s3cret")
+        with (
+            patch.object(preprocess.requests, "post", side_effect=failure),
+            self.assertRaises(requests.ConnectionError) as caught,
+        ):
+            preprocess.run_vietnam_reopt({}, "s3cret", apply_defaults=False)
+        self.assertNotIn("s3cret", "".join(traceback.format_exception(caught.exception)))

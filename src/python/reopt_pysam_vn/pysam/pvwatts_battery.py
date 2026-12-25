@@ -335,7 +335,7 @@ def run_pvwatts_battery_single_owner_model(
         financial_model.Depreciation.depr_alloc_macrs_5_percent = 0.0
         financial_model.Depreciation.depr_alloc_sl_15_percent = 0.0
         financial_model.Depreciation.depr_alloc_custom_percent = 100.0
-        financial_model.Depreciation.depr_fedbas_custom = [10.0] * 10 + [0.0] * 15
+        financial_model.Depreciation.depr_custom_schedule = [10.0] * 10 + [0.0] * 15
     else:  # vn_sl_15yr (VN Circular 45 default)
         financial_model.Depreciation.depr_fedbas_method = 1
         financial_model.Depreciation.depr_stabas_method = 0

@@ -9,6 +9,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
+from analyze_saigon18_dppa_case_3_phase_f import screening_decision
 from reopt_pysam_vn.common.assumptions import exchange_rate as _resolve_exchange_rate
 from reopt_pysam_vn.integration.dppa_case_3 import (
     BASE_BESS_KW,
@@ -131,18 +132,7 @@ def main():
     min_dscr = outputs.get("min_dscr")
     irr = outputs.get("project_return_aftertax_irr")
 
-    if npv is not None and npv < 0:
-        decision = "reject_current_case"
-        reason = f"After-tax NPV {npv:,.0f} USD < 0; project does not clear developer return threshold"
-    elif min_dscr is not None and min_dscr < 1.0:
-        decision = "reject_current_case"
-        reason = f"Min DSCR {min_dscr:.3f} < 1.0; debt service coverage inadequate"
-    elif npv is not None and npv > 0 and (min_dscr is None or min_dscr >= 1.0):
-        decision = "advance"
-        reason = f"After-tax NPV {npv:,.0f} USD > 0 and min DSCR {min_dscr:.3f if min_dscr else 'N/A'} >= 1.0"
-    else:
-        decision = "revise_assumptions"
-        reason = "Inconclusive: review PySAM outputs manually"
+    decision, reason = screening_decision(npv, min_dscr)
 
     screening = {
         "model": "Saigon18 DPPA Case 3 22kV Developer Screening",

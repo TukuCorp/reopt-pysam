@@ -1286,9 +1286,12 @@ def build_dppa_case_2_combined_decision_artifact(
         float(entry["buyer_minus_benchmark_vnd"]) for entry in strike_results
     )
     best_developer_npv = max(
-        float(entry["developer_npv_usd"])
-        for entry in strike_results
-        if entry["developer_npv_usd"] is not None
+        (
+            float(entry["developer_npv_usd"])
+            for entry in strike_results
+            if entry["developer_npv_usd"] is not None
+        ),
+        default=None,
     )
     excess_stress = contract_risk["excess_treatment_sensitivity"]["results"][-1]
 

@@ -104,10 +104,10 @@ def _summary_block(summary: dict) -> list[str]:
         "| Verdict | Count | Share |",
         "|---|---:|---:|",
     ]
-    for v in ("ok", "warn", "info", "bad", "skip", "err"):
+    for v, heading in VERDICT_HEADING.items():
         n = summary.get(v, 0)
         pct = (n / total * 100.0) if total else 0.0
-        lines.append(f"| {icon[v]} {VERDICT_HEADING[v]} | {n} | {pct:.0f}% |")
+        lines.append(f"| {icon[v]} {heading} | {n} | {pct:.0f}% |")
     lines.append(f"| **Total** | **{total}** | 100% |")
     lines.append("")
     return lines

@@ -165,3 +165,18 @@ def test_build_dppa_case_2_final_summary_artifact_rolls_up_whole_case_history():
     assert final_summary["final_decision"]["decision_class"] == "reject"
     assert len(final_summary["case_history"]) == 5
     assert final_summary["closeout"]["separate_final_report_warranted"] is True
+
+
+def test_combined_decision_without_developer_economics_reports_no_npv():
+    sensitivity = _strike_sensitivity()
+    for entry in sensitivity["strike_sweep_results"]:
+        entry["developer_npv_usd"] = None
+
+    combined = build_dppa_case_2_combined_decision_artifact(
+        physical_summary=_physical_summary(),
+        strike_sensitivity=sensitivity,
+        contract_risk=_contract_risk(),
+        developer_screening=_developer_screening(),
+    )
+
+    assert combined["critical_findings"]["best_tested_developer_npv_usd"] is None

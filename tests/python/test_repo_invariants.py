@@ -51,7 +51,7 @@ def test_no_test_shims():
     shims = [
         path
         for path in _tracked_files("tests")
-        if "/" not in path and path.endswith(".py") and Path(path).name != "__init__.py"
+        if path.count("/") == 1 and path.endswith(".py") and Path(path).name not in {"__init__.py", "conftest.py"}
     ]
     assert shims == [], f"test shims must not live flat under tests/: {shims}"
 

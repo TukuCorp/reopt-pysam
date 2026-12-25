@@ -204,3 +204,25 @@ def test_run_pvwatts_battery_model_returns_canonical_result_shape():
     )
     assert "equity_irr_fraction" in results["outputs"]
     assert len(results["annual_cashflows"]) == 20
+
+
+def test_ten_year_straight_line_depreciation_runs():
+    from reopt_pysam_vn.pysam.pvwatts_battery import (
+        ensure_solar_resource_file,
+        run_pvwatts_battery_single_owner_model,
+    )
+
+    inputs = build_pvwatts_battery_single_owner_inputs(
+        system_capacity_kw=1_000.0,
+        battery_power_kw=500.0,
+        battery_capacity_kwh=1_000.0,
+        load_profile_kw=[800.0] * 8760,
+        buy_rate_usd_per_kwh=[0.08] * 8760,
+        sell_rate_usd_per_kwh=[0.0] * 8760,
+        ppa_price_input_usd_per_kwh=0.0436,
+        solar_resource_file=str(ensure_solar_resource_file(latitude=11.5, longitude=109.0)),
+        analysis_years=20,
+        depreciation_schedule="vn_sl_10yr",
+    )
+
+    assert run_pvwatts_battery_single_owner_model(inputs)["status"] == "ok"

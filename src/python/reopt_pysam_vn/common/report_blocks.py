@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.reporting import write_report
 
 
 def slugify(text: str) -> str:
@@ -125,23 +125,21 @@ def chart_card(title: str, canvas_id: str, chart_config: dict) -> str:
 
 
 def write_case_2_report(phase_name: str, report_date: str, sections: dict[str, str], repo_root: Path) -> Path:
-    """Fill the phase template from Case 2's section keys and write it under ``reports/``."""
-    html = phase_report_template().read_text(encoding="utf-8")
-    for token, value in {
-        "{{PHASE_NAME}}": phase_name,
-        "{{DATE}}": report_date,
-        "{{PROJECT}}": repo_root.name,
-        "{{REPO}}": str(repo_root),
-        "{{INPUT_OUTPUT_CONTENT}}": sections["input_output"],
-        "{{MERMAID_DIAGRAM}}": sections["mermaid"],
-        "{{TOOLS_METHODS}}": sections["tools"],
-        "{{MATH_ALGORITHM}}": sections["math"],
-        "{{LIMITATIONS_ALTERNATIVE}}": sections["limits"],
-        "{{ERRORS_WARNINGS}}": sections["errors"],
-        "{{CHARTS_SECTION}}": sections["charts"],
-        "{{OPEN_QUESTIONS}}": sections["open_questions"],
-    }.items():
-        html = html.replace(token, value)
-    output_path = repo_root / "reports" / f"{report_date}-{slugify(phase_name)}.html"
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
+    """Write a Case 2 phase page under ``reports/`` from the emitters' section keys."""
+    return write_report(
+        repo_root / "reports" / f"{report_date}-{slugify(phase_name)}.html",
+        {
+            "PHASE_NAME": phase_name,
+            "DATE": report_date,
+            "PROJECT": repo_root.name,
+            "REPO": str(repo_root),
+            "INPUT_OUTPUT_CONTENT": sections["input_output"],
+            "MERMAID_DIAGRAM": sections["mermaid"],
+            "TOOLS_METHODS": sections["tools"],
+            "MATH_ALGORITHM_SECTION": sections["math"],
+            "LIMITATIONS_ALTERNATIVES": sections["limits"],
+            "ERRORS_WARNINGS_FLAGS": sections["errors"],
+            "CHARTS_SECTION": sections["charts"],
+            "OPEN_QUESTIONS": sections["open_questions"],
+        },
+    )

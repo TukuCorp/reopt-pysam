@@ -240,7 +240,7 @@ class RunStorage:
             status_path = run_dir / "status.json"
             if not status_path.exists():
                 continue
-            runs.append(json.loads(status_path.read_text(encoding="utf-8")))
+            runs.append(_read_json_with_retry(status_path))
         runs.sort(key=lambda r: r.get("seq", 0), reverse=True)
         return runs
 

@@ -344,3 +344,21 @@ def test_offsite_without_loads_or_extracted_is_error(client):
     status = body["status"]
     assert status["state"] == "error", status
     assert status["error_code"] == "MISSING_INPUTS"
+
+
+def test_unexpected_analysis_failure_marks_the_run_failed(client, monkeypatch):
+    from reopt_pysam_vn.webapp import service
+
+    def broken(*_args, **_kwargs):
+        raise KeyError("PV")
+
+    monkeypatch.setattr(service, "run_analysis", broken)
+    response = client.post(
+        "/api/runs",
+        json={"deal_config": {"case": "T", "mode": "onsite", "title": "T"}, "results": _onsite_results()},
+    )
+
+    assert response.status_code == 202
+    status = client.get(f"/api/runs/{response.json()['run_id']}").json()["status"]
+    assert status["state"] == "error"
+    assert "PV" not in status["message"]

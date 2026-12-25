@@ -59,6 +59,21 @@ def _write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
+def screening_decision(npv: float | None, min_dscr: float | None) -> tuple[str, str]:
+    """Class and reason for a developer screening, from after-tax NPV (USD) and minimum DSCR."""
+    if npv is not None and npv < 0:
+        return (
+            "reject_current_case",
+            f"After-tax NPV {npv:,.0f} USD < 0; project does not clear developer return threshold",
+        )
+    if min_dscr is not None and min_dscr < 1.0:
+        return "reject_current_case", f"Min DSCR {min_dscr:.3f} < 1.0; debt service coverage inadequate"
+    if npv is not None and npv > 0:
+        dscr = f"min DSCR {min_dscr:.3f} >= 1.0" if min_dscr is not None else "min DSCR N/A"
+        return "advance", f"After-tax NPV {npv:,.0f} USD > 0 and {dscr}"
+    return "revise_assumptions", "Inconclusive: review PySAM outputs manually"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Phase F: PySAM SingleOwner validation for Saigon18 DPPA Case 3"
@@ -177,24 +192,7 @@ def main() -> None:
     min_dscr = pysam_result.get("outputs", {}).get("min_dscr")
     irr = pysam_result.get("outputs", {}).get("project_return_aftertax_irr")
 
-    if npv is not None and npv < 0:
-        decision = "reject_current_case"
-        reason = (
-            f"After-tax NPV {npv:,.0f} USD < 0; "
-            "project does not clear developer return threshold"
-        )
-    elif min_dscr is not None and min_dscr < 1.0:
-        decision = "reject_current_case"
-        reason = f"Min DSCR {min_dscr:.3f} < 1.0; debt service coverage inadequate"
-    elif npv is not None and npv > 0 and (min_dscr is None or min_dscr >= 1.0):
-        decision = "advance"
-        reason = (
-            f"After-tax NPV {npv:,.0f} USD > 0 and "
-            f"min DSCR {min_dscr:.3f if min_dscr else 'N/A'} >= 1.0"
-        )
-    else:
-        decision = "revise_assumptions"
-        reason = "Inconclusive: review PySAM outputs manually"
+    decision, reason = screening_decision(npv, min_dscr)
 
     screening = {
         "model": "Saigon18 DPPA Case 3 Developer Screening",

@@ -125,8 +125,8 @@ def main():
 
     if hasattr(normalized, "get"):
         pv = normalized.get("PV", {})
-        storage = results.get("ElectricStorage", {})
-        fin = results.get("Financial", {})
+        storage = normalized.get("ElectricStorage", {})
+        fin = normalized.get("Financial", {})
         if pv:
             print(f"PV:   {pv.get('size_kw', 'N/A'):>10} kW  year-1: {pv.get('year_one_energy_produced_kwh', 'N/A')} kWh")
         if storage:

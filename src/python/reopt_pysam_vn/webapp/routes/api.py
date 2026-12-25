@@ -3,6 +3,7 @@ submission endpoint the new-deal form posts to (PHASE-03)."""
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -16,6 +17,7 @@ from reopt_pysam_vn.webapp.forms import deal_config_from_form
 from reopt_pysam_vn.webapp.projects import list_projects
 from reopt_pysam_vn.webapp.uploads import UploadError, parse_load_upload
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -60,7 +62,9 @@ def _submit_deal_config(
                 storage.save_ledger_csv(run_id, ledger)
             storage.save_result(run_id, result)
             storage.set_status(run_id, state="done")
-        except service.AnalysisError as exc:
+        except Exception as exc:
+            if not isinstance(exc, service.AnalysisError):
+                logger.exception("run %s failed", run_id)
             user_error = to_user_error(exc)
             storage.set_status(
                 run_id,

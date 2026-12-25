@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from reopt_pysam_vn.common import report_blocks as blocks
 from reopt_pysam_vn.common.reporting import write_report
@@ -31,15 +33,19 @@ def test_case_2_page_lands_under_reports_with_a_slug_name(case_2_page, tmp_path)
     assert path == tmp_path / "reports" / "2026-04-15-dppa-case-2-phase-f-fmp.html"
 
 
-def test_case_2_page_shows_its_sections(case_2_page):
+def test_case_2_page_shows_every_section_and_no_raw_token(case_2_page):
     _, html = case_2_page
     for text in (
         "Why this phase ran.",
+        "strike = 0.95 x EVN",
         "<td><code>pytest</code></td><td>check</td><td>green</td>",
         '<div class="chart-card-title">Cost gap</div>',
+        "private wire",
+        '<span class="badge badge--warning">[WARNING]</span><span>proxy market price</span>',
         "who bears losses?",
     ):
         assert text in html
+    assert re.findall(r"\{\{[A-Z_]+\}\}", html) == []
 
 
 def test_clean_phase_says_so():

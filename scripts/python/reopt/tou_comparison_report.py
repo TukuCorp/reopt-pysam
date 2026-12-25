@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -234,7 +235,7 @@ def main() -> None:
 
         detail_tables += '</tbody></table>\n'
 
-    html = HTML_TEMPLATE.replace("{date}", str(csv_path.stat().st_mtime)[:10] if csv_path.exists() else "N/A")
+    html = HTML_TEMPLATE.replace("{date}", datetime.fromtimestamp(csv_path.stat().st_mtime, tz=timezone.utc).date().isoformat() if csv_path.exists() else "N/A")
     html = html.replace("{summary_text}", summary_text)
     html = html.replace("{labels}", "[" + ", ".join(labels) + "]")
     html = html.replace("{legacy_data}", str(legacy_costs))

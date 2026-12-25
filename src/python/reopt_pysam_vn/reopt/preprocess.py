@@ -849,6 +849,16 @@ def apply_vietnam_defaults(
 # ---------------------------------------------------------------------------
 
 
+def _call_api(method: str, url: str, api_key: str, **kwargs) -> requests.Response:
+    """Send one request; the URL carries the key, so errors are re-raised without it."""
+    try:
+        resp = getattr(requests, method)(url, timeout=60, **kwargs)
+        resp.raise_for_status()
+        return resp
+    except requests.RequestException as exc:
+        raise type(exc)(str(exc).replace(api_key, "***"), response=exc.response) from None
+
+
 def run_vietnam_reopt(
     d: dict,
     api_key: str,
@@ -879,8 +889,7 @@ def run_vietnam_reopt(
 
     # POST job
     post_url = f"{REOPT_API_BASE_URL}/job/?api_key={api_key}"
-    resp = requests.post(post_url, json=d, timeout=60)
-    resp.raise_for_status()
+    resp = _call_api("post", post_url, api_key, json=d)
     post_data = resp.json()
 
     run_uuid = post_data.get("run_uuid")
@@ -893,8 +902,7 @@ def run_vietnam_reopt(
     results_url = f"{REOPT_API_BASE_URL}/job/{run_uuid}/results/?api_key={api_key}"
     for i in range(max_polls):
         time.sleep(poll_interval)
-        resp = requests.get(results_url, timeout=60)
-        resp.raise_for_status()
+        resp = _call_api("get", results_url, api_key)
         results = resp.json()
 
         status = results.get("status", "")

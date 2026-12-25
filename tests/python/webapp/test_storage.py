@@ -229,3 +229,22 @@ def test_mark_interrupted_runs_flags_only_non_terminal_states(storage_root):
 
     done_status = store.get_status(done_id)
     assert done_status["state"] == "done"
+
+
+def test_run_history_survives_a_briefly_locked_status_file(storage_root, monkeypatch):
+    from pathlib import Path
+
+    from reopt_pysam_vn.webapp.storage import RunStorage
+
+    storage = RunStorage(storage_root)
+    run_id = storage.create_run({"mode": "onsite"})
+    real_read, locked = Path.read_text, [True]
+
+    def read_text(self, *args, **kwargs):
+        if self.name == "status.json" and locked and locked.pop():
+            raise PermissionError("sharing violation")
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+    assert [run["run_id"] for run in storage.list_runs()] == [run_id]

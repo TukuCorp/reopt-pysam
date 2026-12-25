@@ -235,6 +235,9 @@ def build_regime_matrix(
             result_dir = Path(run["result_dir"])
             reopt_results_path = result_dir / "reopt-results.json"
 
+            # a no-solve manifest is no substitute for a solve
+            manifest["cache_hit"] = manifest["cache_hit"] and (not solve or reopt_results_path.is_file())
+
             if manifest["cache_hit"] and not force:
                 manifest["status"] = "cached"
                 summary["status"] = "cached"
