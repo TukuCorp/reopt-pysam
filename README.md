@@ -80,7 +80,7 @@ Vietnam data files carry a `_meta` envelope. To update policy, add a new version
 pytest tests/python                    # the CI suite
 ```
 
-The portable suite last reported 709 passed, 21 deselected and 2 xfailed, with an 82% coverage floor. CI runs weekly against a pinned dependency set. Check `gh run list --limit 3` before treating a change as green.
+The portable suite last reported 815 passed, 21 deselected and 2 xfailed, with an 82% coverage floor. CI runs weekly against a pinned dependency set. Check `gh run list --limit 3` before treating a change as green.
 
 ## Generated outputs
 

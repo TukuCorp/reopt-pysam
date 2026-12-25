@@ -45,7 +45,7 @@ budget (`REOPT_PYSAM_VN_MAX_SKIPS: "0"`) and a deselect budget
 (`REOPT_PYSAM_VN_MAX_DESELECTED: "21"`, both enforced by `tests/conftest.py`),
 with `--cov-fail-under=82` (82.72% measured on Linux, 83.82% on Windows) against a pinned dependency set
 (`-c constraints-ci.txt`) on a weekly `cron` schedule. Current portable suite
-(2026-08-19): 709 passed, 21 deselected, 2 xfailed. 25 settlement/Factory-A
+(2026-12-25): 815 passed, 21 deselected, 2 xfailed. 25 settlement/Factory-A
 tests now run in CI via tracked gzipped fixtures in `tests/fixtures/`. Verify
 CI status with `gh run list --limit 3` before reporting work complete.
 
