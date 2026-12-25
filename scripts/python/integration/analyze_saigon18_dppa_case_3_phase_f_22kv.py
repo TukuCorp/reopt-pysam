@@ -20,7 +20,7 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     load_saigon18_cfmp_series,
     load_saigon18_fmp_series,
     load_saigon18_load_series,
-    load_saigon18_tou_series,
+    load_weighted_evn_vnd_per_kwh,
 )
 from reopt_pysam_vn.pysam.single_owner import (
     build_single_owner_inputs,
@@ -75,14 +75,12 @@ def main():
     load = load_saigon18_load_series(extracted)
     cfmp = load_saigon18_cfmp_series(extracted)
     fmp = load_saigon18_fmp_series(extracted)
-    tou = load_saigon18_tou_series(extracted)
 
     annual_load_kwh = sum(load)
-    avg_tou = sum(tou) / len(tou) if tou else 0.0
     avg_cfmp = sum(cfmp) / len(cfmp) if cfmp else 0.0
     avg_fmp = sum(fmp) / len(fmp) if fmp else 0.0
     market_price_vnd = avg_cfmp if avg_cfmp > 0 else avg_fmp
-    weighted_evn = avg_tou
+    weighted_evn = load_weighted_evn_vnd_per_kwh(extracted)
     strike_vnd = weighted_evn * 0.95
     adder = DEFAULT_DPPA_ADDER_VND_PER_KWH
     kpp = DEFAULT_KPP_FACTOR

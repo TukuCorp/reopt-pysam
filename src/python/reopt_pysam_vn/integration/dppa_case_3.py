@@ -203,6 +203,13 @@ def load_saigon18_tou_series(extracted: dict) -> list[float]:
     return _pad_to_8760(tou)
 
 
+def load_weighted_evn_vnd_per_kwh(extracted: dict) -> float:
+    """The average EVN price the factory's load pays, used by every Case 3 phase."""
+    return _compute_weighted_evn_from_tou(
+        load_saigon18_tou_series(extracted), load_saigon18_load_series(extracted)
+    )
+
+
 def scale_load_to_annual_kwh(
     load_series: list[float], target_annual_kwh: float
 ) -> list[float]:

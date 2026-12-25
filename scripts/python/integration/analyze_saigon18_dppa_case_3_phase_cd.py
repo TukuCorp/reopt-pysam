@@ -20,7 +20,7 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     load_saigon18_cfmp_series,
     load_saigon18_fmp_series,
     load_saigon18_load_series,
-    load_saigon18_tou_series,
+    load_weighted_evn_vnd_per_kwh,
 )
 
 REPORT_DATE = "2026-04-21"
@@ -91,7 +91,7 @@ def compute_buyer_settlement(
     load = load_saigon18_load_series(extracted)
     cfmp = load_saigon18_cfmp_series(extracted)
     fmp = load_saigon18_fmp_series(extracted)
-    tou = load_saigon18_tou_series(extracted)
+    evn_price = load_weighted_evn_vnd_per_kwh(extracted)
 
     gen = reopt.get("PV", {}).get("year_one_energy_produced_kwh", 0.0)
     pv_kw = reopt.get("PV", {}).get("size_kw", 0.0)
@@ -114,13 +114,13 @@ def compute_buyer_settlement(
 
     evn_matched_payment = matched_kwh * market_price * kpp
     dppa_charge = matched_kwh * adder
-    shortfall_payment = shortfall_kwh * (sum(tou) / len(tou))
+    shortfall_payment = shortfall_kwh * evn_price
     cfd = matched_kwh * (strike - market_price)
 
     total_buyer_payment = evn_matched_payment + dppa_charge + shortfall_payment + cfd
     blended_cost = total_buyer_payment / annual_load_kwh if annual_load_kwh > 0 else 0.0
 
-    evn_total = annual_load_kwh * (sum(tou) / len(tou))
+    evn_total = annual_load_kwh * evn_price
     buyer_savings = evn_total - total_buyer_payment
 
     return {
@@ -149,9 +149,8 @@ def compute_buyer_settlement(
 
 def compute_evn_benchmark(extracted: dict, tariff_branch: str) -> dict:
     load = load_saigon18_load_series(extracted)
-    tou = load_saigon18_tou_series(extracted)
     annual_load_kwh = sum(load)
-    weighted_evn = sum(tou) / len(tou) if tou else 0.0
+    weighted_evn = load_weighted_evn_vnd_per_kwh(extracted)
     evn_total = annual_load_kwh * weighted_evn
     return {
         "tariff_branch": tariff_branch,
@@ -205,9 +204,7 @@ def main() -> None:
     extracted = _load_json(args.extracted)
     args.artifact_dir.mkdir(parents=True, exist_ok=True)
 
-    _load = load_saigon18_load_series(extracted)
-    tou = load_saigon18_tou_series(extracted)
-    weighted_evn = sum(tou) / len(tou)
+    weighted_evn = load_weighted_evn_vnd_per_kwh(extracted)
     strike_vnd = weighted_evn * (1.0 - DEFAULT_STRIKE_DISCOUNT_FRACTION)
 
     artifacts = {}

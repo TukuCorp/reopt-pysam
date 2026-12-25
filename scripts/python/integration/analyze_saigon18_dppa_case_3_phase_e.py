@@ -16,9 +16,11 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     BASE_PV_KWP,
     DEFAULT_DPPA_ADDER_VND_PER_KWH,
     DEFAULT_KPP_FACTOR,
+    DEFAULT_STRIKE_DISCOUNT_FRACTION,
     load_saigon18_cfmp_series,
     load_saigon18_fmp_series,
     load_saigon18_load_series,
+    load_weighted_evn_vnd_per_kwh,
 )
 
 REPORT_DATE = "2026-04-21"
@@ -176,10 +178,8 @@ def main() -> None:
     avg_cfmp = sum(cfmp) / len(cfmp) if cfmp else 0.0
     avg_fmp = sum(fmp) / len(fmp) if fmp else 0.0
     market_price = avg_cfmp if avg_cfmp > 0 else avg_fmp
-    strike = 1809.613356
-
-    tou = [1811.0] * 8760
-    tou_avg = sum(tou) / len(tou)
+    tou_avg = load_weighted_evn_vnd_per_kwh(extracted)
+    strike = tou_avg * (1.0 - DEFAULT_STRIKE_DISCOUNT_FRACTION)
 
     controller_results = compute_controller_dispatch(
         load=load,
