@@ -4,19 +4,21 @@ from __future__ import annotations
 
 from reopt_pysam_vn.common.assumptions import exchange_rate as _resolve_exchange_rate
 from reopt_pysam_vn.common.series import pad_to_8760
+from reopt_pysam_vn.integration.dppa_settlement_design import (
+    DEFAULT_CONTRACT_STRUCTURE,
+    DEFAULT_DPPA_ADDER_VND_PER_KWH,
+    DEFAULT_EXCESS_GENERATION_TREATMENT,
+    DEFAULT_KPP_FACTOR,
+    DEFAULT_MARKET_PRICE_SOURCE_PRIORITY,
+    DEFAULT_SETTLEMENT_QUANTITY_RULE,
+    DEFAULT_STRIKE_DISCOUNT_FRACTION,
+    DEFAULT_STRIKE_ESCALATION_FRACTION,
+    fixed_settlement_parameters,
+    hourly_settlement_rules,
+    settlement_output_views,
+    settlement_schema,
+)
 from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
-
-DEFAULT_STRIKE_DISCOUNT_FRACTION = 0.05
-DEFAULT_STRIKE_ESCALATION_FRACTION = 0.05
-DEFAULT_DPPA_ADDER_VND_PER_KWH = 523.34
-DEFAULT_KPP_FACTOR = 1.027263
-DEFAULT_SETTLEMENT_QUANTITY_RULE = "min_load_and_contracted_generation"
-DEFAULT_EXCESS_GENERATION_TREATMENT = "excluded_from_buyer_settlement"
-DEFAULT_CONTRACT_STRUCTURE = "synthetic_financial_dppa"
-DEFAULT_MARKET_PRICE_SOURCE_PRIORITY = [
-    "actual_hourly_cfmp_or_fmp_series",
-    "repo_proxy_hourly_series",
-]
 
 BASE_PV_KWP = 3200.0
 BASE_BESS_KW = 1000.0
@@ -424,30 +426,8 @@ def build_dppa_case_3_settlement_design(
         "model": "Saigon18 DPPA Case 3 Phase B Settlement Design",
         "status": "draft_ready_for_implementation",
         "contract_structure": phase_a_definition["case_identity"]["contract_structure"],
-        "hourly_settlement": {
-            "settlement_quantity_rule": DEFAULT_SETTLEMENT_QUANTITY_RULE,
-            "excess_generation_treatment": DEFAULT_EXCESS_GENERATION_TREATMENT,
-            "matched_quantity_formula": "min(load_kwh, contracted_generation_kwh)",
-            "shortfall_quantity_formula": "max(0, load_kwh - matched_quantity_kwh)",
-            "excess_quantity_formula": "max(0, contracted_generation_kwh - matched_quantity_kwh)",
-            "buyer_evn_matched_payment_formula": "matched_quantity_kwh * market_reference_price_vnd_per_kwh * kpp_factor",
-            "buyer_dppa_charge_formula": "matched_quantity_kwh * dppa_adder_vnd_per_kwh",
-            "buyer_shortfall_payment_formula": "shortfall_quantity_kwh * evn_retail_rate_vnd_per_kwh",
-            "buyer_cfd_formula": "matched_quantity_kwh * (strike_price_vnd_per_kwh - market_reference_price_vnd_per_kwh)",
-            "buyer_total_payment_formula": "evn_matched_payment + dppa_charge + shortfall_payment + buyer_cfd_payment",
-            "buyer_blended_cost_formula": "buyer_total_payment / total_consumed_load_kwh",
-            "negative_cfd_credit_allowed": True,
-        },
-        "fixed_parameters": {
-            "year_one_strike_vnd_per_kwh": float(strike["year_one_strike_vnd_per_kwh"]),
-            "year_one_strike_usd_per_kwh": float(strike["year_one_strike_usd_per_kwh"]),
-            "strike_discount_fraction": float(strike["strike_discount_fraction"]),
-            "strike_escalation_fraction": float(
-                strike["default_strike_escalation_fraction"]
-            ),
-            "dppa_adder_vnd_per_kwh": float(DEFAULT_DPPA_ADDER_VND_PER_KWH),
-            "kpp_factor": float(DEFAULT_KPP_FACTOR),
-        },
+        "hourly_settlement": hourly_settlement_rules(),
+        "fixed_parameters": fixed_settlement_parameters(strike),
         "market_price_source_priority": list(DEFAULT_MARKET_PRICE_SOURCE_PRIORITY),
         "market_price_source_notes": [
             "Use saigon18 repo-local actual hourly CFMP/FMP series directly.",
@@ -465,24 +445,7 @@ def build_dppa_case_3_settlement_design(
         ],
         "tariff_reporting_style": "side_by_side_with_delta_columns",
         "separate_outputs": {
-            "buyer_view": [
-                "buyer_total_payment_vnd",
-                "buyer_blended_cost_vnd_per_kwh",
-                "buyer_savings_vs_evn_vnd",
-                "buyer_cfd_payment_vnd",
-                "buyer_shortfall_payment_vnd",
-            ],
-            "developer_view": [
-                "developer_strike_revenue_vnd",
-                "project_irr_fraction",
-                "payback_years",
-            ],
-            "risk_view": [
-                "matched_quantity_kwh",
-                "shortfall_quantity_kwh",
-                "excess_quantity_kwh",
-                "hours_with_negative_cfd_credit",
-            ],
+            **settlement_output_views(),
             "tariff_delta_view": [
                 "buyer_cost_delta_two_part_vs_tou_vnd",
                 "blended_cost_delta_vnd_per_kwh",
@@ -494,58 +457,15 @@ def build_dppa_case_3_settlement_design(
 
 
 def build_dppa_case_3_settlement_schema() -> dict:
-    hourly_series = {
-        "type": "array",
-        "minItems": 8760,
-        "maxItems": 8760,
-        "items": {"type": "number"},
-    }
-    return {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Saigon18 DPPA Case 3 Settlement Input Schema",
-        "type": "object",
-        "required": [
-            "matched_quantity_rule",
-            "excess_generation_treatment",
-            "load_kwh_series",
-            "contracted_generation_kwh_series",
-            "market_reference_price_vnd_per_kwh_series",
-            "evn_retail_rate_vnd_per_kwh_series",
-            "strike_price_vnd_per_kwh",
-            "dppa_adder_vnd_per_kwh",
-            "kpp_factor",
-        ],
-        "properties": {
-            "settlement_quantity_rule": {
-                "type": "string",
-                "enum": [DEFAULT_SETTLEMENT_QUANTITY_RULE],
-            },
-            "matched_quantity_rule": {
-                "type": "string",
-                "enum": [DEFAULT_SETTLEMENT_QUANTITY_RULE],
-            },
-            "excess_generation_treatment": {
-                "type": "string",
-                "enum": [DEFAULT_EXCESS_GENERATION_TREATMENT],
-            },
-            "market_reference_price_type": {
-                "type": "string",
-                "enum": ["cfmp", "fmp", "proxy_cfmp_or_fmp"],
-            },
-            "load_kwh_series": hourly_series,
-            "contracted_generation_kwh_series": hourly_series,
-            "market_reference_price_vnd_per_kwh_series": hourly_series,
-            "evn_retail_rate_vnd_per_kwh_series": hourly_series,
-            "strike_price_vnd_per_kwh": {"type": "number"},
-            "dppa_adder_vnd_per_kwh": {"type": "number"},
-            "kpp_factor": {"type": "number"},
+    return settlement_schema(
+        "Saigon18 DPPA Case 3 Settlement Input Schema",
+        {
             "tariff_branch": {
                 "type": "string",
                 "enum": ["22kv_two_part_evn", "legacy_tou_one_component"],
             },
-            "notes": {"type": "array", "items": {"type": "string"}},
         },
-    }
+    )
 
 
 def build_dppa_case_3_edge_case_matrix() -> dict:
