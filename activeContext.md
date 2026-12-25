@@ -32,7 +32,7 @@ Goal: less code, exactly the same results.
 - `bess_dispatch_analysis.py` (`load_regime_tou_periods`), `run_tou_comparison.py`: the legacy tariff regime is ignored
 - `sensitivity_sweep.py` (`compute_equity_irr`): equity is netted against year 1; strike never enters the IRR
 - `two_part_tariff_sensitivity.py` (`pilot_case`): the pilot capacity rate falls outside the sweep
-- `tou_financial_delta.py` (`FINANCIAL_KEYS`): metric names do not match, so every delta is empty
+- `tou_financial_delta.py` (`FINANCIAL_KEYS`): the energy-cost, lifecycle-cost and NPV names do not match, so those deltas are empty
 - `generate_cross_project_dashboard.py`, `generate_dppa_case_3_final_report.py`: 1000x unit labels
 - `build_saigon18_dppa_case_3_phase_c.py`: grid emissions factor far too low
 - `analyze_saigon18_dppa_case_3_phase_{e,f,g}.py`: wrong keys and hour index, so NPV and several totals are empty or zero
@@ -41,6 +41,8 @@ Goal: less code, exactly the same results.
 - `pvwatts_battery.py`: degradation is ignored; an uncached site silently uses another site's weather
 - `preprocess.py`: only the first PV array gets Vietnam costs; `webapp/service.py` (`solve_relevant_hash`): the solve cache ignores policy data versions
 - `run_factory_a_pysam.py`, `calibrate_cases.py`, `ceba_runners.py` C02 and C06, `july_runners.py` buyer-vs-BAU checks: simplified or hardcoded results
+- `sweep_56.py`: runs 44 scenarios, not 56; `generate_bess_economics_report.py`: the CAPEX bar of the tornado chart is inverted
+- `extract_excel_inputs.py`: a blank PV size falls back to a value 1000x too large; `ingestion/synthesize.py`: still calls the expired API domain
 
 ## Environment
 - PySAM 7.1.0 + python-pptx 1.0.2 live in the repo **`.venv` (Python 3.12)** — use `.venv\Scripts\python.exe` for PySAM/PVWatts, the deck pipeline, and the test suite. System Python 3.14 has no PySAM wheel (code falls back to a synthetic profile).
