@@ -18,13 +18,13 @@ REGIME_NEW = "decision_963_2026_current"
 REGIME_LEGACY = "decision_14_2025_legacy"
 
 FINANCIAL_KEYS = [
-    ("annual_energy_cost_usd", "annual_energy_cost"),
-    ("lifecycle_cost_usd", "lifecycle_cost"),
-    ("pv_capacity_kw", "pv_capacity_kw"),
-    ("annual_pv_production_kwh", "annual_pv_production_kwh"),
-    ("annual_grid_purchases_kwh", "annual_grid_purchases_kwh"),
-    ("npv_usd", "npv"),
-    ("simple_payback_years", "simple_payback_years"),
+    "annual_energy_cost_usd",
+    "lifecycle_cost_usd",
+    "pv_capacity_kw",
+    "annual_pv_production_kwh",
+    "annual_grid_purchases_kwh",
+    "npv_usd",
+    "simple_payback_years",
 ]
 
 
@@ -44,20 +44,21 @@ def extract_metrics(result_dir: Path) -> dict:
         return metrics
 
     financial = results.get("Financial", {})
+    tariff = results.get("ElectricTariff", {})
     pv = results.get("PV", {})
     if isinstance(pv, list) and len(pv) > 0:
         pv = pv[0]
 
-    metrics["annual_energy_cost_usd"] = financial.get("year_one_electric_cost", None)
-    metrics["lifecycle_cost_usd"] = financial.get("lifecycle_electric_cost", None)
+    metrics["annual_energy_cost_usd"] = tariff.get("year_one_energy_cost_before_tax", None)
+    metrics["lifecycle_cost_usd"] = financial.get("lcc", None)
     metrics["npv_usd"] = financial.get("npv", None)
-    metrics["simple_payback_years"] = financial.get("simple_payback", None)
+    metrics["simple_payback_years"] = financial.get("simple_payback_years", None)
 
     metrics["pv_capacity_kw"] = pv.get("size_kw", None)
     metrics["annual_pv_production_kwh"] = pv.get("year_one_energy_produced_kwh", None)
 
     elec = results.get("ElectricUtility", {})
-    metrics["annual_grid_purchases_kwh"] = elec.get("year_one_energy_to_grid_kwh", None)
+    metrics["annual_grid_purchases_kwh"] = elec.get("annual_energy_supplied_kwh", None)
 
     return metrics
 
@@ -102,9 +103,9 @@ def main() -> None:
 
         row = {"scenario": slug}
 
-        for csv_key, result_key in FINANCIAL_KEYS:
-            new_val = new_m.get(result_key)
-            legacy_val = legacy_m.get(result_key)
+        for csv_key in FINANCIAL_KEYS:
+            new_val = new_m.get(csv_key)
+            legacy_val = legacy_m.get(csv_key)
 
             row[f"{csv_key}_new"] = new_val
             row[f"{csv_key}_legacy"] = legacy_val
@@ -124,7 +125,7 @@ def main() -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     fieldnames = ["scenario"]
-    for csv_key, _ in FINANCIAL_KEYS:
+    for csv_key in FINANCIAL_KEYS:
         fieldnames.extend([f"{csv_key}_new", f"{csv_key}_legacy", f"{csv_key}_delta", f"{csv_key}_pct_change"])
     fieldnames.extend(["status_new", "status_legacy"])
 
