@@ -856,7 +856,8 @@ def _call_api(method: str, url: str, api_key: str, **kwargs) -> requests.Respons
         resp.raise_for_status()
         return resp
     except requests.RequestException as exc:
-        raise type(exc)(str(exc).replace(api_key, "***"), response=exc.response) from None
+        text = str(exc).replace(api_key, "***") if api_key else str(exc)
+        raise type(exc)(text, response=exc.response) from None
 
 
 def run_vietnam_reopt(

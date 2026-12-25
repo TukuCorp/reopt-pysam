@@ -32,10 +32,6 @@ class TestApiResultSanitization(unittest.TestCase):
         self.assertEqual(sanitized["items"][1], "safe")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestApiKeyStaysOutOfErrors(unittest.TestCase):
     def test_http_error_text_hides_the_key(self):
         reply = requests.Response()
@@ -56,3 +52,15 @@ class TestApiKeyStaysOutOfErrors(unittest.TestCase):
         ):
             preprocess.run_vietnam_reopt({}, "s3cret", apply_defaults=False)
         self.assertNotIn("s3cret", "".join(traceback.format_exception(caught.exception)))
+
+    def test_error_text_stays_readable_without_a_key(self):
+        failure = requests.ConnectionError("Max retries exceeded")
+        with (
+            patch.object(preprocess.requests, "post", side_effect=failure),
+            self.assertRaisesRegex(requests.ConnectionError, "^Max retries exceeded$"),
+        ):
+            preprocess.run_vietnam_reopt({}, "", apply_defaults=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
