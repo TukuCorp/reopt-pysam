@@ -7,8 +7,8 @@ Status is `STALE` blocks new client-facing analysis that relies on that file
 until it is refreshed.
 
 CI reads the `Next review` dates (`scripts/python/reopt/check_review_dates.py`).
-From 14 days before a date, every push shows a warning. Once the date has
-passed, the weekly `review-dates` job fails; the test jobs and pushes do not.
+Once a date has passed, pushes show a warning and the weekly `review-dates` job
+fails; the test jobs do not.
 
 | Manifest key | Active file | Governing instrument(s) | Known supersession | Status | Last verified | Next review |
 |---|---|---|---|---|---|---|

@@ -66,7 +66,7 @@ reason in the log. `REOPT_PYSAM_VN_MAX_DESELECTED: "21"` does the same for tests
 the marker filter leaves out.
 
 Coverage uses Python's `sys.monitoring` (`[tool.coverage.run]` in
-`pyproject.toml`), which makes the suite more than twice as fast on Python 3.12.
+`pyproject.toml`), which makes the suite much faster on Python 3.12.
 Python 3.10 falls back to the slower tracer.
 
 That means:

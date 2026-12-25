@@ -27,9 +27,7 @@ def run(tmp_path, *args: str, table: str = TABLE) -> subprocess.CompletedProcess
 @pytest.mark.parametrize(
     ("args", "code", "output"),
     [
-        (["--today", "2027-01-17"], 0, ""),
-        (["--today", "2027-01-18"], 0, "::warning::tariff policy data is due for review on 2027-02-01\n"),
-        (["--today", "2027-02-01", "--strict"], 0, "::warning::tariff policy data is due for review on 2027-02-01\n"),
+        (["--today", "2027-02-01", "--strict"], 0, ""),
         (["--today", "2027-02-02"], 0, "::warning::tariff policy data is overdue for review since 2027-02-01\n"),
         (["--today", "2027-02-02", "--strict"], 1, "::error::tariff policy data is overdue for review since 2027-02-01\n"),
     ],

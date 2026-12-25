@@ -1,4 +1,4 @@
-"""Report policy data in docs/regulatory-watch.md that is due or overdue for review.
+"""Report policy data in docs/regulatory-watch.md that is overdue for review.
 
 CI runs this on every push, where an overdue row only warns, and weekly with
 --strict, where it fails. Standard library only, so the job installs nothing.
@@ -12,7 +12,6 @@ import sys
 from pathlib import Path
 
 WATCH_FILE = Path(__file__).resolve().parents[3] / "docs" / "regulatory-watch.md"
-NOTICE = datetime.timedelta(days=14)
 
 
 def review_dates(text: str) -> dict[str, datetime.date]:
@@ -49,8 +48,6 @@ def main() -> int:
         if date < args.today:
             print(f"::{'error' if args.strict else 'warning'}::{key} policy data is overdue for review since {date}")
             failed = args.strict
-        elif date - args.today <= NOTICE:
-            print(f"::warning::{key} policy data is due for review on {date}")
     return int(failed)
 
 

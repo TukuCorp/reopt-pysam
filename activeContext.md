@@ -52,11 +52,12 @@ Goal: shorter waits for agents and CI, and no more red weekly runs.
 - [x] Find why the weekly CI run kept failing, and stop it recurring
 - [x] Measure the suite, then speed up what costs most
 - [x] Try a pip cache in CI: dropped, most of the install time is unpacking
-- [ ] Time three runs before and after
+- [x] Time three runs before and after
 
 **Results**
 - CI was red on every push and weekly run from 2026-09-14 to 2026-12-21 because a review date in `docs/regulatory-watch.md` had passed. The 23 Dec commit moved the dates, so it would have gone red again on 2027-01-19. The dates now have their own CI job: pushes warn, only the weekly run fails.
-- A cheaper coverage tracer takes the full local gate (ruff, mypy, suite in three parts) from 121 s to 48 s, with the same tests and covered lines. CI's 3.10 leg cannot use it.
+- The full local gate (ruff, mypy, suite in three parts) went from 130, 107 and 98 s to 64, 64 and 58 s, mostly from a cheaper coverage tracer that records the same lines. CI's 3.10 leg cannot use it.
+- Portable suite: 821 passed, 21 deselected, 2 xfailed.
 
 **For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18.
 
