@@ -82,14 +82,12 @@ def compute_equity_irr(
     else:
         annual_payment = 0
 
-    net_cashflows = []
+    net_cashflows = [-equity_investment]
     for y in range(analysis_years):
         ebitda = ebitda_series[y] if y < len(ebitda_series) else 0
         debt_service = annual_payment if y < debt_tenor_years else 0
         net = ebitda - debt_service
         net_cashflows.append(net)
-
-    net_cashflows[0] -= equity_investment
 
     try:
         irr = float(npf.irr(net_cashflows))
