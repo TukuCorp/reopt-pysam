@@ -11,6 +11,21 @@
 architecture sprint (2026-09-02), rotated to
 [`docs/worklog/2026-09-02-architecture-sprint-archive.md`](docs/worklog/2026-09-02-architecture-sprint-archive.md).
 
+## Parked numbers (2026-12-25, branch `coop/parked-numbers`, not merged)
+
+Goal: let the owner take or leave each bug fix that moves a number. One commit per fix, each with its own test, so any one can be cherry-picked.
+
+- [x] Re-measure every known bug, before and after
+- [x] 26 fix commits; golden files, baselines, `data/` and existing reports untouched
+- [ ] Owner picks the commits to take, then the affected reports are rerun or marked superseded
+
+**Open questions, no fix made**
+- `dppa_case_3.py` (`load_saigon18_cfmp_series`, `load_saigon18_fmp_series`): the source series is already in VND/kWh but is divided by 1,000. Fixing only this overstates developer income, because phase F also adds the market price to the strike.
+- Case 3 phase F and the deck calibration still include PySAM's US reference-plant charges (`zero_reference_plant_defaults=False`). Turning them off changes the developer verdict.
+- `build_saigon18_dppa_case_3_phase_c.py`: energy is priced in VND and equipment in USD, so the solved plant size is not reliable. Needs a new solve.
+- `sweep_56.py`: runs 44 scenarios, not 56. Needs the deck's strike list.
+- `tou_financial_delta.py` commit message: PV output was not blank before the fix; the other five columns were.
+
 ## Slop audit (2026-12-25)
 
 Goal: less code, exactly the same results.
