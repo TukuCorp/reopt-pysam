@@ -1,22 +1,16 @@
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src" / "python"))
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.reporting import write_report
 
-template_path = phase_report_template()
-
-with open(template_path, "r", encoding="utf-8") as f:
-    html = f.read()
-
-replacements = {
-    "{{PHASE_NAME}}": "allotrope-template-phase-3",
-    "{{DATE}}": "2026-05-06",
-    "{{PROJECT}}": "reopt-pysam-vn",
-    "{{REPO}}": "C:\\Users\\tukum\\Downloads\\reopt-pysam-vn",
-    "{{INPUT_OUTPUT_CONTENT}}": """<div class="column-card">
+sections = {
+    "PHASE_NAME": "allotrope-template-phase-3",
+    "DATE": "2026-05-06",
+    "PROJECT": "reopt-pysam-vn",
+    "REPO": "C:\\Users\\tukum\\Downloads\\reopt-pysam-vn",
+    "INPUT_OUTPUT_CONTENT": """<div class="column-card">
   <div class="column-label">Inputs</div>
   <ul>
     <li>Case 2 final HTML report: <code>reports/2026-04-16-dppa-case-2-final.html</code></li>
@@ -32,7 +26,7 @@ replacements = {
     <li>Conformance score: <strong>53/60</strong> (+7 vs Deck 1)</li>
   </ul>
 </div>""",
-    "{{MERMAID_DIAGRAM}}": """flowchart LR
+    "MERMAID_DIAGRAM": """flowchart LR
     A[Read Deck 1 Lessons] --> B[Generate Deck 2 PPTX]
     B --> C[Inspect with python-pptx]
     C --> D[Score against Rubric]
@@ -40,7 +34,7 @@ replacements = {
     E --> F[Compare Deck 1 vs Deck 2]
     style B fill:#00f5ff,stroke:#00f5ff,color:#000
     style D fill:#39ff14,stroke:#39ff14,color:#000""",
-    "{{MATH_ALGORITHM_SECTION}}": """<p><strong>Conformance Scoring:</strong> Each dimension scored 0–5 using median across applicable slides. Aggregate = sum of 12 dimensions (max 60).</p>
+    "MATH_ALGORITHM_SECTION": """<p><strong>Conformance Scoring:</strong> Each dimension scored 0–5 using median across applicable slides. Aggregate = sum of 12 dimensions (max 60).</p>
 <p><strong>Deck 2 Improvements (applied from Deck 1 lessons):</strong></p>
 <ul>
   <li>Slide numbers added (Cabin 8pt, bottom-right)</li>
@@ -50,12 +44,12 @@ replacements = {
   <li>Card body font size increased to 11pt</li>
   <li>Green rule line accent (#38761D) on every slide</li>
 </ul>""",
-    "{{TOOLS_METHODS}}": """<ul>
+    "TOOLS_METHODS": """<ul>
   <li>python-pptx (Presentation, shapes, tables, RGBColor)</li>
   <li>Allotrope template rubric (12 dimensions, 0–5 scale)</li>
   <li>Manual slide-by-slide inspection with python-pptx programmatic checks</li>
 </ul>""",
-    "{{CHARTS_SECTION}}": """<div class="chart-frame">
+    "CHARTS_SECTION": """<div class="chart-frame">
   <canvas id="conformanceChart"></canvas>
 </div>
 <script>
@@ -78,7 +72,7 @@ replacements = {
     }
   });
 </script>""",
-    "{{LIMITATIONS_ALTERNATIVES}}": """<div class="summary-grid">
+    "LIMITATIONS_ALTERNATIVES": """<div class="summary-grid">
   <div class="column-card">
     <div class="column-label">Limitations</div>
     <ul>
@@ -97,12 +91,12 @@ replacements = {
     </ul>
   </div>
 </div>""",
-    "{{ERRORS_WARNINGS_FLAGS}}": """<ul>
+    "ERRORS_WARNINGS_FLAGS": """<ul>
   <li><strong>FIXED:</strong> ImportError for RgbColor → corrected to RGBColor</li>
   <li><strong>FIXED:</strong> AttributeError on TextFrame.add_run → corrected to paragraph.add_run</li>
   <li><strong>WARN:</strong> Green rule line shape appears in color inspection as #38761D — confirmed correct</li>
 </ul>""",
-    "{{OPEN_QUESTIONS}}": """<ul>
+    "OPEN_QUESTIONS": """<ul>
   <li>Can we source the actual Allotrope logo SVG/PNG for Deck 3?</li>
   <li>Should Deck 3 suppress footer on cover and section divider slides?</li>
   <li>Can we add a simple bar chart to the Results slide for Deck 3?</li>
@@ -111,12 +105,7 @@ replacements = {
 </ul>""",
 }
 
-for token, content in replacements.items():
-    html = html.replace(token, content)
-
 out_path = "reports/2026-05-06-allotrope-template-phase-3.html"
-os.makedirs(os.path.dirname(out_path), exist_ok=True)
-with open(out_path, "w", encoding="utf-8") as f:
-    f.write(html)
+write_report(out_path, sections)
 
 print(f"Report written to {out_path}")

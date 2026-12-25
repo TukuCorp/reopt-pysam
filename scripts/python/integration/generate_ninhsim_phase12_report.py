@@ -8,7 +8,13 @@ import argparse
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_chart_block,
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import phase_report_template, render_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_JSON_IN = (
@@ -27,54 +33,7 @@ PROJECT_NAME = "Saigon18 REopt Integration"
 PHASE_NAME = "Ninhsim Strike Sensitivity Bands"
 
 
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
-
-
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_open_questions(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def render_chart_block(
-    canvas_id: str,
-    chart_type: str,
-    data: dict,
-    options: dict | None = None,
-    height_px: int = 340,
-) -> str:
-    chart_json = json.dumps(
-        {"type": chart_type, "data": data, "options": options or {}},
-        ensure_ascii=True,
-    )
-    return (
-        f'<div style="position: relative; height: {height_px}px; margin-bottom: 24px;">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {chart_json});"
-        "</script>"
-    )
-
-
-def build_report_html(results: dict, template_text: str) -> str:
+def build_report_html(results: dict, template: Path) -> str:
     pricing = results["pricing"]
     bands = results["strike_sensitivity_bands"]
     review_endpoint = results["review_endpoint"]
@@ -210,7 +169,7 @@ def build_report_html(results: dict, template_text: str) -> str:
             f"customer premium NPV ${band['customer_premium_npv_usd'] / 1_000_000.0:.2f}M."
         )
 
-    limitations_html = render_open_questions(
+    limitations_html = render_list(
         [
             "This remains a screening model, not full project finance: it still replays solved year-one renewable delivery and grid volumes instead of modeling degradation, load drift, or merchant handling for unmatched energy.",
             "The chosen path won over a re-solve loop because the immediate user review need is commercial strike selection, and that can be answered faster with post-processing on the existing optimal mix.",
@@ -218,7 +177,7 @@ def build_report_html(results: dict, template_text: str) -> str:
         ]
     )
 
-    warnings_html = render_open_questions(
+    warnings_html = render_list(
         [
             "The first implementation pass produced a tiny false premium at the ceiling due to benchmark basis and floating-point residue; this was fixed by benchmarking against total load and clamping near-zero deltas.",
             "No new external API or Julia-solve warnings were introduced in this phase; validation stayed inside the focused Python Ninhsim workflow.",
@@ -227,7 +186,7 @@ def build_report_html(results: dict, template_text: str) -> str:
     )
 
     open_questions_html = (
-        render_open_questions(
+        render_list(
             [
                 review_endpoint["question"],
                 f"Immediate review shortlist: {', '.join(suggested_bands)}.",
@@ -240,13 +199,13 @@ def build_report_html(results: dict, template_text: str) -> str:
         + "</p>"
     )
 
-    replacements = {
-        "{{PHASE_NAME}}": PHASE_NAME,
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT_NAME,
-        "{{REPO}}": REPO_ROOT.name,
-        "{{INPUT_OUTPUT_CONTENT}}": input_output_html,
-        "{{MERMAID_DIAGRAM}}": """flowchart TD
+    sections = {
+        "PHASE_NAME": PHASE_NAME,
+        "DATE": REPORT_DATE,
+        "PROJECT": PROJECT_NAME,
+        "REPO": REPO_ROOT.name,
+        "INPUT_OUTPUT_CONTENT": input_output_html,
+        "MERMAID_DIAGRAM": """flowchart TD
 A[Solved Ninhsim bundled-CPPA result] --> B[Read Phase 11 pricing and discount assumptions]
 B --> C[Add failing regressions for strike-band sweep]
 C --> D[Implement strike sensitivity bands around customer-equivalent ceiling]
@@ -256,18 +215,14 @@ F --> G[Re-run focused Ninhsim pytest suite]
 E -- No --> G
 G --> H[Regenerate machine-readable sensitivity artifact]
 H --> I[Publish HTML report with shortlist review endpoint]""",
-        "{{MATH_ALGORITHM_SECTION}}": math_html,
-        "{{TOOLS_METHODS}}": tools_html,
-        "{{CHARTS_SECTION}}": charts_html,
-        "{{LIMITATIONS_ALTERNATIVES}}": limitations_html,
-        "{{ERRORS_WARNINGS_FLAGS}}": warnings_html,
-        "{{OPEN_QUESTIONS}}": open_questions_html,
+        "MATH_ALGORITHM_SECTION": math_html,
+        "TOOLS_METHODS": tools_html,
+        "CHARTS_SECTION": charts_html,
+        "LIMITATIONS_ALTERNATIVES": limitations_html,
+        "ERRORS_WARNINGS_FLAGS": warnings_html,
+        "OPEN_QUESTIONS": open_questions_html,
     }
-
-    html = template_text
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    return html
+    return render_report(sections, template=template)
 
 
 def parse_args() -> argparse.Namespace:
@@ -299,8 +254,7 @@ def main() -> None:
     html_out = Path(args.html_out)
 
     results = json.loads(input_path.read_text(encoding="utf-8"))
-    template_text = template_path.read_text(encoding="utf-8")
-    html = build_report_html(results, template_text)
+    html = build_report_html(results, template_path)
 
     html_out.parent.mkdir(parents=True, exist_ok=True)
     html_out.write_text(html, encoding="utf-8")

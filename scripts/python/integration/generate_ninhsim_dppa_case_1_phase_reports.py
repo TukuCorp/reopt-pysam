@@ -6,13 +6,18 @@ import json
 import re
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_chart_block,
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import write_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-04-09"
 PROJECT = "Saigon18 REopt Integration"
 REPO = REPO_ROOT.name
-DEFAULT_TEMPLATE = phase_report_template()
 DEFAULT_SUMMARY_IN = (
     REPO_ROOT
     / "artifacts"
@@ -50,32 +55,6 @@ def slugify(text: str) -> str:
     return text.strip("-") or "phase-report"
 
 
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
-
-
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_list(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
 def render_empty_chart(message: str) -> str:
     return (
         '<div class="empty-state">'
@@ -85,45 +64,23 @@ def render_empty_chart(message: str) -> str:
     )
 
 
-def render_chart_block(
-    canvas_id: str, chart_type: str, data: dict, options: dict, height_px: int = 320
-) -> str:
-    chart_json = json.dumps(
-        {"type": chart_type, "data": data, "options": options}, ensure_ascii=True
-    )
-    return (
-        f'<div style="position: relative; height: {height_px}px; margin-bottom: 24px;">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {chart_json});"
-        "</script>"
-    )
-
-
-def render_report(template: str, phase: dict, output_dir: Path) -> Path:
-    replacements = {
-        "{{PHASE_NAME}}": phase["phase_name"],
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT,
-        "{{REPO}}": REPO,
-        "{{INPUT_OUTPUT_CONTENT}}": phase["input_output_html"],
-        "{{MERMAID_DIAGRAM}}": phase["mermaid"],
-        "{{MATH_ALGORITHM_SECTION}}": phase["math_html"],
-        "{{TOOLS_METHODS}}": phase["tools_html"],
-        "{{CHARTS_SECTION}}": phase["charts_html"],
-        "{{LIMITATIONS_ALTERNATIVES}}": phase["limitations_html"],
-        "{{ERRORS_WARNINGS_FLAGS}}": phase["warnings_html"],
-        "{{OPEN_QUESTIONS}}": phase["open_questions_html"],
+def write_phase(phase: dict, output_dir: Path) -> Path:
+    sections = {
+        "PHASE_NAME": phase["phase_name"],
+        "DATE": REPORT_DATE,
+        "PROJECT": PROJECT,
+        "REPO": REPO,
+        "INPUT_OUTPUT_CONTENT": phase["input_output_html"],
+        "MERMAID_DIAGRAM": phase["mermaid"],
+        "MATH_ALGORITHM_SECTION": phase["math_html"],
+        "TOOLS_METHODS": phase["tools_html"],
+        "CHARTS_SECTION": phase["charts_html"],
+        "LIMITATIONS_ALTERNATIVES": phase["limitations_html"],
+        "ERRORS_WARNINGS_FLAGS": phase["warnings_html"],
+        "OPEN_QUESTIONS": phase["open_questions_html"],
     }
-    html = template
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    html = html.replace("{{SUMMARY_SENTENCE}}", phase["summary_sentence"])
-
     output_path = output_dir / f"{REPORT_DATE}-{slugify(phase['phase_name'])}.html"
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
+    return write_report(output_path, sections)
 
 
 def build_phases(
@@ -206,7 +163,6 @@ flowchart TD
                 "If exact 2-hour storage is non-negotiable, the next phase may need to convert that requirement from intent into a stricter REopt minimum-storage formulation.",
             ]
         ),
-        "summary_sentence": "DPPA Case 1 Phase A froze the scenario identity, private-wire basis, no-export intent, and fuller PySAM module path so implementation could proceed against one stable case definition.",
     }
 
     phase_b = {
@@ -321,7 +277,6 @@ flowchart TD
                 "The next iteration likely needs either a stricter storage floor or an objective change if the project must include a real 2-hour battery rather than allowing storage to optimize away.",
             ]
         ),
-        "summary_sentence": "DPPA Case 1 Phase B built and solved the dedicated REopt scenario, proving the no-export-intent path works but also exposing that the current capex-minimizing formulation optimizes battery capacity away entirely.",
     }
 
     phase_c = {
@@ -428,14 +383,12 @@ flowchart TD
                 "The next material modeling decision is whether to force a nonzero battery in REopt or to change the commercial objective so storage remains part of the optimal solution before rerunning the fuller PySAM lane.",
             ]
         ),
-        "summary_sentence": "DPPA Case 1 Phase C completed the fuller PySAM orchestration, comparison, and decision surfaces, but the current recommendation remains `needs_reprice_or_resize` because the first REopt solve eliminated storage and forced the battery lane into a conservative skipped state.",
     }
 
     return [phase_a, phase_b, phase_c]
 
 
 def main() -> None:
-    template = DEFAULT_TEMPLATE.read_text(encoding="utf-8")
     summary = json.loads(DEFAULT_SUMMARY_IN.read_text(encoding="utf-8"))
     comparison = json.loads(DEFAULT_COMPARISON_IN.read_text(encoding="utf-8"))
     combined = json.loads(DEFAULT_COMBINED_IN.read_text(encoding="utf-8"))
@@ -443,7 +396,7 @@ def main() -> None:
     DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     for phase in build_phases(summary, comparison, combined, scenario):
-        out_path = render_report(template, phase, DEFAULT_OUTPUT_DIR)
+        out_path = write_phase(phase, DEFAULT_OUTPUT_DIR)
         print(f"Generated phase report: {out_path}")
 
 

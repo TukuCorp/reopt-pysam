@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_chart_block,
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import phase_report_template, render_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_JSON_IN = (
@@ -17,52 +23,10 @@ DEFAULT_JSON_IN = (
 )
 DEFAULT_HTML_OUT = REPO_ROOT / "reports" / "2026-04-04-ninhsim-pysam-phase-4-mvp.html"
 DEFAULT_TEMPLATE = phase_report_template()
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
 
 
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_list(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def render_chart_block(
-    canvas_id: str, chart_type: str, data: dict, options: dict, height_px: int = 320
-) -> str:
-    chart_json = json.dumps(
-        {"type": chart_type, "data": data, "options": options}, ensure_ascii=True
-    )
-    return (
-        f'<div style="position: relative; height: {height_px}px; margin-bottom: 24px;">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {chart_json});"
-        "</script>"
-    )
-
-
-def build_report_html(results: dict, template_text: str) -> str:
-    outputs = results["outputs"]
+def build_report_html(results: dict, template: Path) -> str:
     annual = results["annual_cashflows"]
-    case = results["case"]
 
     input_output_html = render_column(
         "Input",
@@ -212,38 +176,26 @@ flowchart TD
         ]
     )
 
-    replacements = {
-        "{{PHASE_NAME}}": "Ninhsim PySAM Phase 4 MVP",
-        "{{DATE}}": "2026-04-04",
-        "{{PROJECT}}": "Saigon18 REopt Integration",
-        "{{REPO}}": "reopt-pysam-vn",
-        "{{INPUT_OUTPUT_CONTENT}}": input_output_html,
-        "{{MERMAID_DIAGRAM}}": mermaid_diagram,
-        "{{MATH_ALGORITHM_SECTION}}": math_html,
-        "{{TOOLS_METHODS}}": tools_html,
-        "{{CHARTS_SECTION}}": charts_html,
-        "{{LIMITATIONS_ALTERNATIVES}}": limitations_html,
-        "{{ERRORS_WARNINGS_FLAGS}}": warnings_html,
-        "{{OPEN_QUESTIONS}}": next_html,
+    sections = {
+        "PHASE_NAME": "Ninhsim PySAM Phase 4 MVP",
+        "DATE": "2026-04-04",
+        "PROJECT": "Saigon18 REopt Integration",
+        "REPO": "reopt-pysam-vn",
+        "INPUT_OUTPUT_CONTENT": input_output_html,
+        "MERMAID_DIAGRAM": mermaid_diagram,
+        "MATH_ALGORITHM_SECTION": math_html,
+        "TOOLS_METHODS": tools_html,
+        "CHARTS_SECTION": charts_html,
+        "LIMITATIONS_ALTERNATIVES": limitations_html,
+        "ERRORS_WARNINGS_FLAGS": warnings_html,
+        "OPEN_QUESTIONS": next_html,
     }
-
-    html = template_text
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-
-    summary_line = (
-        "Phase 4 landed a real local PySAM `Single Owner` workflow for Ninhsim, "
-        f"defaulting to the accepted `{case['recommended_band_label']}` candidate and producing normalized developer-finance outputs. "
-        f"Current after-tax NPV is {outputs['project_return_aftertax_npv_usd']:,.0f} USD and minimum DSCR is "
-        f"{outputs['min_dscr'] if outputs['min_dscr'] is not None else 'null'} under the selected assumptions."
-    )
-    return html.replace("{{SUMMARY_SENTENCE}}", summary_line)
+    return render_report(sections, template=template)
 
 
 def main() -> None:
     results = json.loads(DEFAULT_JSON_IN.read_text(encoding="utf-8"))
-    template_text = DEFAULT_TEMPLATE.read_text(encoding="utf-8")
-    html = build_report_html(results, template_text)
+    html = build_report_html(results, DEFAULT_TEMPLATE)
     DEFAULT_HTML_OUT.parent.mkdir(parents=True, exist_ok=True)
     DEFAULT_HTML_OUT.write_text(html, encoding="utf-8")
     print(f"Phase 4 HTML report written to: {DEFAULT_HTML_OUT}")

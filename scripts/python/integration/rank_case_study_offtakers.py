@@ -17,7 +17,12 @@ import re
 from pathlib import Path
 
 from openpyxl import load_workbook
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import phase_report_template, render_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 CASE_STUDIES_DIR = REPO_ROOT / "scenarios" / "case_studies"
@@ -393,32 +398,6 @@ def build_results() -> dict:
     }
 
 
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
-
-
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_open_questions(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
 def render_chart(
     canvas_id: str, chart_type: str, data: dict, options: dict | None = None
 ) -> str:
@@ -434,7 +413,7 @@ def render_chart(
     )
 
 
-def build_report_html(results: dict, template_text: str) -> str:
+def build_report_html(results: dict, template: Path) -> str:
     ranked = results["ranking"]
     top_three = ranked[:3]
     ranking_items = [
@@ -550,7 +529,7 @@ def build_report_html(results: dict, template_text: str) -> str:
         {"responsive": True, "plugins": {"legend": {"position": "bottom"}}},
     )
 
-    open_questions_html = render_open_questions(
+    open_questions_html = render_list(
         [
             "Battery duration is still abstracted away; the current screen treats the 6 MW cap as instantaneous charging headroom only, so a later phase could test explicit 2-hour or 4-hour BESS assumptions.",
             "The ranking is intentionally commercial-agnostic; if a later phase needs developer prioritization, add tariff, interconnection, and contract-structure filters separately rather than mixing them into this physical-fit rank.",
@@ -558,13 +537,13 @@ def build_report_html(results: dict, template_text: str) -> str:
         ]
     )
 
-    replacements = {
-        "{{PHASE_NAME}}": "Case Study Offtaker Physical Match Ranking",
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT_NAME,
-        "{{REPO}}": REPO_NAME,
-        "{{INPUT_OUTPUT_CONTENT}}": input_output_html,
-        "{{MERMAID_DIAGRAM}}": """flowchart TD
+    sections = {
+        "PHASE_NAME": "Case Study Offtaker Physical Match Ranking",
+        "DATE": REPORT_DATE,
+        "PROJECT": PROJECT_NAME,
+        "REPO": REPO_NAME,
+        "INPUT_OUTPUT_CONTENT": input_output_html,
+        "MERMAID_DIAGRAM": """flowchart TD
 A[Six case-study load files] --> B[Parse CSV XLSX and JSON loads]
 B --> C{Dirty hours present?}
 C -- Yes --> D[Interpolate missing cells and clip negative loads to zero]
@@ -574,18 +553,15 @@ E --> F
 F --> G[Compute direct match and 6 MW BESS proxy match]
 G --> H[Score physical absorption only]
 H --> I[Rank all six candidates and publish JSON plus HTML report]""",
-        "{{TOOLS_METHODS}}": tools_html,
-        "{{CHARTS_SECTION}}": charts_html,
-        "{{OPEN_QUESTIONS}}": "<ul>"
+        "TOOLS_METHODS": tools_html,
+        "CHARTS_SECTION": charts_html,
+        "OPEN_QUESTIONS": "<ul>"
         + "".join(f"<li>{item}</li>" for item in ranking_bullets)
         + "</ul>"
         + open_questions_html,
     }
 
-    html = template_text
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    return html
+    return render_report(sections, template=template)
 
 
 def write_outputs(
@@ -599,8 +575,7 @@ def write_outputs(
     html_path = None
     if template_path is not None:
         html_out.parent.mkdir(parents=True, exist_ok=True)
-        template_text = template_path.read_text(encoding="utf-8")
-        html_out.write_text(build_report_html(results, template_text), encoding="utf-8")
+        html_out.write_text(build_report_html(results, template_path), encoding="utf-8")
         html_path = html_out
 
     return json_out, html_path

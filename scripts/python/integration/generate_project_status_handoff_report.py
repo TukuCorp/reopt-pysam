@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_chart_block,
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import phase_report_template, render_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_PHASE4_JSON = (
@@ -28,48 +34,6 @@ DEFAULT_HTML_OUT = (
 )
 
 
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
-
-
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_list(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def render_chart_block(
-    canvas_id: str, chart_type: str, data: dict, options: dict, height_px: int = 320
-) -> str:
-    chart_json = json.dumps(
-        {"type": chart_type, "data": data, "options": options}, ensure_ascii=True
-    )
-    return (
-        f'<div style="position: relative; height: {height_px}px; margin-bottom: 24px;">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {chart_json});"
-        "</script>"
-    )
-
-
 def _fmt_money(value: float | None) -> str:
     if value is None:
         return "null"
@@ -84,7 +48,7 @@ def _fmt_pct(value: float | None) -> str:
     return f"{value * 100.0:.2f}%"
 
 
-def build_report_html(phase4: dict, phase5: dict, template_text: str) -> str:
+def build_report_html(phase4: dict, phase5: dict, template: Path) -> str:
     viability = phase5["viability"]
     sweep = phase5["sweep_results"]
     _viable_points = [row for row in sweep if row["is_viable"]]
@@ -236,39 +200,27 @@ flowchart TD
         ]
     )
 
-    replacements = {
-        "{{PHASE_NAME}}": "Project Status and First Analysis Handoff",
-        "{{DATE}}": "2026-04-05",
-        "{{PROJECT}}": "Saigon18 REopt Integration",
-        "{{REPO}}": "reopt-pysam-vn",
-        "{{INPUT_OUTPUT_CONTENT}}": input_output_html,
-        "{{MERMAID_DIAGRAM}}": mermaid_diagram,
-        "{{MATH_ALGORITHM_SECTION}}": math_html,
-        "{{TOOLS_METHODS}}": tools_html,
-        "{{CHARTS_SECTION}}": charts_html,
-        "{{LIMITATIONS_ALTERNATIVES}}": limitations_html,
-        "{{ERRORS_WARNINGS_FLAGS}}": warnings_html,
-        "{{OPEN_QUESTIONS}}": next_html,
+    sections = {
+        "PHASE_NAME": "Project Status and First Analysis Handoff",
+        "DATE": "2026-04-05",
+        "PROJECT": "Saigon18 REopt Integration",
+        "REPO": "reopt-pysam-vn",
+        "INPUT_OUTPUT_CONTENT": input_output_html,
+        "MERMAID_DIAGRAM": mermaid_diagram,
+        "MATH_ALGORITHM_SECTION": math_html,
+        "TOOLS_METHODS": tools_html,
+        "CHARTS_SECTION": charts_html,
+        "LIMITATIONS_ALTERNATIVES": limitations_html,
+        "ERRORS_WARNINGS_FLAGS": warnings_html,
+        "OPEN_QUESTIONS": next_html,
     }
-
-    html = template_text
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-
-    summary_line = (
-        "The repository is now structurally synchronized under `reopt-pysam-vn`, "
-        "with one canonical active roadmap, a working Ninhsim PySAM Phase 4 finance artifact, "
-        f"and a Phase 5 strike sweep showing the first developer-side IRR-clearing point at {min_viable:.1f} US cents/kWh versus a Phase 4 customer-first strike near {baseline:.3f} US cents/kWh. "
-        "The next session can either run a fresh Vietnam analysis through the Julia scenario runner or close the remaining buyer-plus-developer integration gap."
-    )
-    return html.replace("{{SUMMARY_SENTENCE}}", summary_line)
+    return render_report(sections, template=template)
 
 
 def main() -> None:
     phase4 = json.loads(DEFAULT_PHASE4_JSON.read_text(encoding="utf-8"))
     phase5 = json.loads(DEFAULT_PHASE5_JSON.read_text(encoding="utf-8"))
-    template_text = DEFAULT_TEMPLATE.read_text(encoding="utf-8")
-    html = build_report_html(phase4, phase5, template_text)
+    html = build_report_html(phase4, phase5, DEFAULT_TEMPLATE)
     DEFAULT_HTML_OUT.parent.mkdir(parents=True, exist_ok=True)
     DEFAULT_HTML_OUT.write_text(html, encoding="utf-8")
     print(f"Project status handoff report written to: {DEFAULT_HTML_OUT}")

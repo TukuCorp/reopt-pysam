@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    chart_card,
+    charts_html,
+    errors_html,
+    io_html,
+    limits_html,
+    math_html,
+    open_questions_html,
+    render_list,
+    write_case_2_report,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-04-14"
-PROJECT = REPO_ROOT.name
-REPO = str(REPO_ROOT)
-TEMPLATE_PATH = phase_report_template()
 OUTPUT_DIR = REPO_ROOT / "reports"
 
 PHASE_A_DEFINITION = (
@@ -56,126 +62,6 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def _list_html(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def _io_html(narrative: str, inputs: list[str], outputs: list[str]) -> str:
-    return (
-        f'<p class="narrative">{narrative}</p>'
-        '<div class="io-grid">'
-        '<div class="io-col io-col--in">'
-        '<div class="io-col-label">Inputs</div>'
-        f"{_list_html(inputs)}"
-        "</div>"
-        '<div class="io-col io-col--out">'
-        '<div class="io-col-label">Outputs</div>'
-        f"{_list_html(outputs)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _tools_html(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def _math_html(items: list[str]) -> str:
-    return '<div class="math-content">' + _list_html(items) + "</div>"
-
-
-def _limits_html(limitations: list[str], alternative: list[str]) -> str:
-    return (
-        '<div class="limits-grid">'
-        '<div class="limits-col limits-col--current">'
-        '<div class="limits-col-label">Limitations</div>'
-        f"{_list_html(limitations)}"
-        "</div>"
-        '<div class="limits-col limits-col--alt">'
-        '<div class="limits-col-label">2nd-Best Alternative</div>'
-        f"{_list_html(alternative)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _errors_html(entries: list[tuple[str, str]]) -> str:
-    if not entries:
-        return '<div class="no-data">Phase completed without errors, warnings, or flags.</div>'
-    badge_class = {"ERROR": "error", "WARN": "warn", "FLAG": "flag"}
-    items = []
-    for severity, text in entries:
-        items.append(
-            "<li>"
-            f'<span class="badge badge--{badge_class[severity]}">[{severity}]</span>'
-            f"<span>{text}</span>"
-            "</li>"
-        )
-    return '<ul class="errors-list">' + "".join(items) + "</ul>"
-
-
-def _charts_html(charts: list[str]) -> str:
-    return '<div class="charts-grid">' + "".join(charts) + "</div>"
-
-
-def _chart_card(title: str, canvas_id: str, chart_config: dict) -> str:
-    config_json = json.dumps(chart_config, ensure_ascii=True)
-    return (
-        '<div class="chart-card">'
-        f'<div class="chart-card-title">{title}</div>'
-        '<div class="chart-wrap">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {config_json});"
-        "</script>"
-        "</div>"
-    )
-
-
-def _open_questions_html(questions: list[str], next_steps: list[str]) -> str:
-    return (
-        '<div class="questions-grid">'
-        '<div class="questions-col questions-col--questions">'
-        '<div class="questions-col-label">Open Questions</div>'
-        f"{_list_html(questions)}"
-        "</div>"
-        '<div class="questions-col questions-col--next">'
-        '<div class="questions-col-label">Next Phase Seeds</div>'
-        f"{_list_html(next_steps)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _render_report(phase_name: str, sections: dict) -> Path:
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    replacements = {
-        "{{PHASE_NAME}}": phase_name,
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT,
-        "{{REPO}}": REPO,
-        "{{INPUT_OUTPUT_CONTENT}}": sections["input_output"],
-        "{{MERMAID_DIAGRAM}}": sections["mermaid"],
-        "{{TOOLS_METHODS}}": sections["tools"],
-        "{{MATH_ALGORITHM}}": sections["math"],
-        "{{LIMITATIONS_ALTERNATIVE}}": sections["limits"],
-        "{{ERRORS_WARNINGS}}": sections["errors"],
-        "{{CHARTS_SECTION}}": sections["charts"],
-        "{{OPEN_QUESTIONS}}": sections["open_questions"],
-    }
-    html = template
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    output_path = OUTPUT_DIR / f"{REPORT_DATE}-{_slugify(phase_name)}.html"
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
-
-
 def build_phase_a_report() -> Path:
     definition = _read_json(PHASE_A_DEFINITION)
     assumptions = _read_json(PHASE_A_ASSUMPTIONS)
@@ -187,7 +73,7 @@ def build_phase_a_report() -> Path:
     open_inputs_count = len(assumptions["known_open_inputs"])
 
     sections = {
-        "input_output": _io_html(
+        "input_output": io_html(
             (
                 "Phase A froze the DPPA Case 2 identity around the user-approved synthetic DPPA structure, the reused Ninhsim 8760 load basis, and an auditable assumptions register so later implementation can distinguish physical sizing from buyer-side settlement logic."
             ),
@@ -210,7 +96,7 @@ flowchart TD
     D --> E[Capture user answers in assumptions register]
     E --> F[Publish canonical Phase A definition artifacts]
 """.strip(),
-        "tools": _tools_html(
+        "tools": render_list(
             [
                 "`apply_patch` - add the new Case 2 helper module, preparation script, and package exports.",
                 "`pytest` - prove the new Phase A/B artifact contract before generating reports.",
@@ -218,14 +104,14 @@ flowchart TD
                 "Report skill template - render the synchronized HTML phase report from the loaded `/report` workflow.",
             ]
         ),
-        "math": _math_html(
+        "math": math_html(
             [
                 f"Year-one strike = weighted EVN tariff x (1 - discount) = `{strike['weighted_evn_price_vnd_per_kwh']:.6f} x (1 - 0.05)` = `{strike['year_one_strike_vnd_per_kwh']:.6f} VND/kWh`.",
                 "Phase A used a simple assumption-freeze procedure: convert every answered planning question into one canonical selected answer and one short implementation summary.",
                 f"Primary metric count = `{primary_count}`, secondary metric count = `{secondary_count}`, which keeps buyer metrics ahead of developer and risk screens rather than blending them too early.",
             ]
         ),
-        "limits": _limits_html(
+        "limits": limits_html(
             [
                 "Phase A freezes assumptions, but it does not yet prove that the chosen REopt objective can be expressed cleanly in the existing solve surface.",
                 "The market-price source is still unresolved for Ninhsim, so the settlement layer cannot yet distinguish actual hourly CFMP/FMP from a fallback proxy.",
@@ -235,7 +121,7 @@ flowchart TD
                 "The chosen JSON artifacts won because later code, tests, and reports can consume them directly without re-parsing prose from the plan file.",
             ],
         ),
-        "errors": _errors_html(
+        "errors": errors_html(
             [
                 (
                     "FLAG",
@@ -247,9 +133,9 @@ flowchart TD
                 ),
             ]
         ),
-        "charts": _charts_html(
+        "charts": charts_html(
             [
-                _chart_card(
+                chart_card(
                     "Phase A Counts",
                     "phaseAChart",
                     {
@@ -288,7 +174,7 @@ flowchart TD
                 )
             ]
         ),
-        "open_questions": _open_questions_html(
+        "open_questions": open_questions_html(
             [
                 "Can Ninhsim get a trusted hourly market-price series locally, or does Phase C/D need an external-source-backed proxy path first?",
                 "Does the planned REopt objective need a custom post-processing screen rather than a direct solver objective translation?",
@@ -299,7 +185,7 @@ flowchart TD
             ],
         ),
     }
-    return _render_report("DPPA Case 2 Phase A", sections)
+    return write_case_2_report("DPPA Case 2 Phase A", REPORT_DATE, sections, REPO_ROOT)
 
 
 def build_phase_b_report() -> Path:
@@ -313,7 +199,7 @@ def build_phase_b_report() -> Path:
     required_count = len(schema["required"])
 
     sections = {
-        "input_output": _io_html(
+        "input_output": io_html(
             (
                 "Phase B turned the approved commercial assumptions into a canonical settlement ledger design, a machine-readable schema, and an edge-case matrix so Case 2 now has an explicit buyer-payment contract before any physical solve or PySAM finance run is wired in."
             ),
@@ -336,7 +222,7 @@ flowchart TD
     D -->|Excluded| E[Cap buyer settlement at matched quantity]
     E --> F[Publish settlement schema and edge-case matrix]
 """.strip(),
-        "tools": _tools_html(
+        "tools": render_list(
             [
                 "`reopt_pysam_vn.integration.dppa_case_2` - holds the settlement design, schema, and edge-case matrix builders.",
                 "`pytest` - validates the schema and design surfaces through `tests/python/integration/test_dppa_case_2_phase_ab.py`.",
@@ -344,7 +230,7 @@ flowchart TD
                 "Report skill template - renders the synchronized Phase B HTML output in the standard 9-section report shape.",
             ]
         ),
-        "math": _math_html(
+        "math": math_html(
             [
                 "Matched quantity formula = `min(load_kwh, contracted_generation_kwh)`.",
                 "Shortfall quantity formula = `max(0, load_kwh - matched_quantity_kwh)`.",
@@ -353,7 +239,7 @@ flowchart TD
                 f"The schema currently requires `{required_count}` core fields so the future settlement runner cannot silently skip market price, tariff, strike, adder, or KPP inputs.",
             ]
         ),
-        "limits": _limits_html(
+        "limits": limits_html(
             [
                 "Phase B still freezes a design contract rather than a runnable settlement engine, so it validates structure but not yet full hourly arithmetic against real Ninhsim inputs.",
                 "Fixed DPPA adder and fixed KPP are deliberate user choices, but they remain placeholders until grounded in the final selected data source for Case 2.",
@@ -363,7 +249,7 @@ flowchart TD
                 "The chosen design-first step won because the buyer-payment mechanics are policy-sensitive and benefit from a frozen schema and edge-case matrix before arithmetic code is allowed to sprawl.",
             ],
         ),
-        "errors": _errors_html(
+        "errors": errors_html(
             [
                 (
                     "WARN",
@@ -379,9 +265,9 @@ flowchart TD
                 ),
             ]
         ),
-        "charts": _charts_html(
+        "charts": charts_html(
             [
-                _chart_card(
+                chart_card(
                     "Settlement Surface Counts",
                     "phaseBChart",
                     {
@@ -423,7 +309,7 @@ flowchart TD
                 )
             ]
         ),
-        "open_questions": _open_questions_html(
+        "open_questions": open_questions_html(
             [
                 "Should the future runnable settlement engine prefer `CFMP` over `FMP` whenever both are available, or expose both series explicitly in the result artifact?",
                 "How should the developer-side PySAM path consume the new buyer settlement outputs without collapsing them back into one blended revenue price?",
@@ -434,7 +320,7 @@ flowchart TD
             ],
         ),
     }
-    return _render_report("DPPA Case 2 Phase B", sections)
+    return write_case_2_report("DPPA Case 2 Phase B", REPORT_DATE, sections, REPO_ROOT)
 
 
 def main() -> None:

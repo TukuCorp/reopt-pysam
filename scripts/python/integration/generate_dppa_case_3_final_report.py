@@ -5,10 +5,9 @@ Generate the Final DPPA Case 3 Report HTML.
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import final_report_template
+from reopt_pysam_vn.common.reporting import final_report_template, write_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-SKILL_TEMPLATE = final_report_template()
 REPORT_DATE = "2026-04-21"
 PROJECT = "Saigon18 DPPA Case 3"
 REPO = "reopt-pysam-vn"
@@ -213,32 +212,26 @@ flowchart TD
     REJECT --> NEXT[Next: Strike sensitivity sweep<br/>Smaller PV/BESS sizing<br/>Actual 8760 load data]
 """
 
-html_template = SKILL_TEMPLATE.read_text(encoding="utf-8")
-
-replacements = {
-    "{{REPORT_TITLE}}": REPORT_TITLE,
-    "{{DATE}}": REPORT_DATE,
-    "{{PROJECT}}": PROJECT,
-    "{{REPO}}": REPO,
-    "{{ONE_LINE_TAKEAWAY}}": ONE_LINE,
-    "{{EXECUTIVE_SUMMARY}}": exec_summary,
-    "{{BACKGROUND_OBJECTIVE}}": background,
-    "{{INPUTS_SCOPE}}": inputs_scope,
-    "{{ASSUMPTIONS_CONSTRAINTS}}": assumptions,
-    "{{METHODOLOGY}}": methodology,
-    "{{PHASE_ANALYSIS}}": phase_analysis,
-    "{{FINDINGS_RECOMMENDATION}}": findings,
-    "{{IMPLEMENTATION_PATH}}": impl_path,
-    "{{RISKS_OPEN_QUESTIONS}}": risks,
-    "{{APPENDICES_EVIDENCE}}": appendices,
-    "{{OPTIONAL_MERMAID_BLOCK}}": f'<div class="diagram-frame" style="margin:24px 0"><div class="mermaid">{mermaid_block}</div></div>',
-    "{{OPTIONAL_CHARTS_BLOCK}}": "",
+sections = {
+    "REPORT_TITLE": REPORT_TITLE,
+    "DATE": REPORT_DATE,
+    "PROJECT": PROJECT,
+    "REPO": REPO,
+    "ONE_LINE_TAKEAWAY": ONE_LINE,
+    "EXECUTIVE_SUMMARY": exec_summary,
+    "BACKGROUND_OBJECTIVE": background,
+    "INPUTS_SCOPE": inputs_scope,
+    "ASSUMPTIONS_CONSTRAINTS": assumptions,
+    "METHODOLOGY": methodology,
+    "PHASE_ANALYSIS": phase_analysis,
+    "FINDINGS_RECOMMENDATION": findings,
+    "IMPLEMENTATION_PATH": impl_path,
+    "RISKS_OPEN_QUESTIONS": risks,
+    "APPENDICES_EVIDENCE": appendices,
+    "OPTIONAL_MERMAID_BLOCK": f'<div class="diagram-frame" style="margin:24px 0"><div class="mermaid">{mermaid_block}</div></div>',
+    "OPTIONAL_CHARTS_BLOCK": "",
 }
 
-for token, value in replacements.items():
-    html_template = html_template.replace(token, value)
-
 out_path = REPO_ROOT / "reports" / f"{REPORT_DATE}-dppa-case-3-final.html"
-out_path.parent.mkdir(parents=True, exist_ok=True)
-out_path.write_text(html_template, encoding="utf-8")
+write_report(out_path, sections, template=final_report_template())
 print(f"Written: {out_path}")

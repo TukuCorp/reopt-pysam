@@ -6,12 +6,11 @@ import json
 import sys
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.reporting import write_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
-TEMPLATE_PATH = phase_report_template()
 OUTPUT_DIR = REPO_ROOT / "reports"
 REPORT_DATE = "2026-04-20"
 
@@ -150,30 +149,26 @@ def _open_questions_html() -> str:
 </div>"""
 
 
-def _render_report(artifacts: dict) -> str:
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    return (
-        template.replace("{{PHASE_NAME}}", "DPPA Case 3 Phase A")
-        .replace("{{DATE}}", REPORT_DATE)
-        .replace("{{PROJECT}}", "REopt Vietnam")
-        .replace("{{REPO}}", "reopt-pysam-vn")
-        .replace("{{INPUT_OUTPUT_CONTENT}}", _io_html(artifacts))
-        .replace("{{MERMAID_DIAGRAM}}", _mermaid_diagram())
-        .replace("{{MATH_ALGORITHM_SECTION}}", _math_html(artifacts))
-        .replace("{{TOOLS_METHODS}}", _tools_html())
-        .replace("{{CHARTS_SECTION}}", _charts_html())
-        .replace("{{LIMITATIONS_ALTERNATIVES}}", _limits_html())
-        .replace("{{ERRORS_WARNINGS_FLAGS}}", _errors_html())
-        .replace("{{OPEN_QUESTIONS}}", _open_questions_html())
-    )
+def _sections(artifacts: dict) -> dict[str, str]:
+    return {
+        "PHASE_NAME": "DPPA Case 3 Phase A",
+        "DATE": REPORT_DATE,
+        "PROJECT": "REopt Vietnam",
+        "REPO": "reopt-pysam-vn",
+        "INPUT_OUTPUT_CONTENT": _io_html(artifacts),
+        "MERMAID_DIAGRAM": _mermaid_diagram(),
+        "MATH_ALGORITHM_SECTION": _math_html(artifacts),
+        "TOOLS_METHODS": _tools_html(),
+        "CHARTS_SECTION": _charts_html(),
+        "LIMITATIONS_ALTERNATIVES": _limits_html(),
+        "ERRORS_WARNINGS_FLAGS": _errors_html(),
+        "OPEN_QUESTIONS": _open_questions_html(),
+    }
 
 
 def main() -> None:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    artifacts = _read_artifacts()
-    html = _render_report(artifacts)
     output_path = OUTPUT_DIR / f"{REPORT_DATE}-dppa-case-3-phase-a.html"
-    output_path.write_text(html, encoding="utf-8")
+    write_report(output_path, _sections(_read_artifacts()))
     print(f"Report written to: {output_path}")
 
 

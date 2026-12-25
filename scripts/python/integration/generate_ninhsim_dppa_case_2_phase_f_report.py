@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    chart_card,
+    charts_html,
+    errors_html,
+    io_html,
+    limits_html,
+    math_html,
+    open_questions_html,
+    render_list,
+    write_case_2_report,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-04-15"
-PROJECT = REPO_ROOT.name
-REPO = str(REPO_ROOT)
-TEMPLATE_PATH = phase_report_template()
 OUTPUT_DIR = REPO_ROOT / "reports"
 
 MARKET = (
@@ -49,126 +55,6 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def _list_html(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def _io_html(narrative: str, inputs: list[str], outputs: list[str]) -> str:
-    return (
-        f'<p class="narrative">{narrative}</p>'
-        '<div class="io-grid">'
-        '<div class="io-col io-col--in">'
-        '<div class="io-col-label">Inputs</div>'
-        f"{_list_html(inputs)}"
-        "</div>"
-        '<div class="io-col io-col--out">'
-        '<div class="io-col-label">Outputs</div>'
-        f"{_list_html(outputs)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _tools_html(items: list[str]) -> str:
-    return _list_html(items)
-
-
-def _math_html(items: list[str]) -> str:
-    return '<div class="math-content">' + _list_html(items) + "</div>"
-
-
-def _limits_html(limitations: list[str], alternative: list[str]) -> str:
-    return (
-        '<div class="limits-grid">'
-        '<div class="limits-col limits-col--current">'
-        '<div class="limits-col-label">Limitations</div>'
-        f"{_list_html(limitations)}"
-        "</div>"
-        '<div class="limits-col limits-col--alt">'
-        '<div class="limits-col-label">2nd-Best Alternative</div>'
-        f"{_list_html(alternative)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _errors_html(entries: list[tuple[str, str]]) -> str:
-    if not entries:
-        return '<div class="no-data">Phase completed without errors, warnings, or flags.</div>'
-    badge_class = {"ERROR": "error", "WARN": "warn", "FLAG": "flag"}
-    items = []
-    for severity, text in entries:
-        items.append(
-            "<li>"
-            f'<span class="badge badge--{badge_class[severity]}">[{severity}]</span>'
-            f"<span>{text}</span>"
-            "</li>"
-        )
-    return '<ul class="errors-list">' + "".join(items) + "</ul>"
-
-
-def _charts_html(charts: list[str]) -> str:
-    return '<div class="charts-grid">' + "".join(charts) + "</div>"
-
-
-def _chart_card(title: str, canvas_id: str, chart_config: dict) -> str:
-    config_json = json.dumps(chart_config, ensure_ascii=True)
-    return (
-        '<div class="chart-card">'
-        f'<div class="chart-card-title">{title}</div>'
-        '<div class="chart-wrap">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {config_json});"
-        "</script>"
-        "</div>"
-    )
-
-
-def _open_questions_html(questions: list[str], next_steps: list[str]) -> str:
-    return (
-        '<div class="questions-grid">'
-        '<div class="questions-col questions-col--questions">'
-        '<div class="questions-col-label">Open Questions</div>'
-        f"{_list_html(questions)}"
-        "</div>"
-        '<div class="questions-col questions-col--next">'
-        '<div class="questions-col-label">Next Phase Seeds</div>'
-        f"{_list_html(next_steps)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _render_report(phase_name: str, sections: dict) -> Path:
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    replacements = {
-        "{{PHASE_NAME}}": phase_name,
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT,
-        "{{REPO}}": REPO,
-        "{{INPUT_OUTPUT_CONTENT}}": sections["input_output"],
-        "{{MERMAID_DIAGRAM}}": sections["mermaid"],
-        "{{TOOLS_METHODS}}": sections["tools"],
-        "{{MATH_ALGORITHM}}": sections["math"],
-        "{{LIMITATIONS_ALTERNATIVE}}": sections["limits"],
-        "{{ERRORS_WARNINGS}}": sections["errors"],
-        "{{CHARTS_SECTION}}": sections["charts"],
-        "{{OPEN_QUESTIONS}}": sections["open_questions"],
-    }
-    html = template
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    output_path = OUTPUT_DIR / f"{REPORT_DATE}-{_slugify(phase_name)}.html"
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
-
-
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     market = _read_json(MARKET)
@@ -181,7 +67,7 @@ def main() -> None:
     npv = pysam["outputs"]["project_return_aftertax_npv_usd"]
     dscr = pysam["outputs"]["min_dscr"]
 
-    decision_chart = _chart_card(
+    decision_chart = chart_card(
         "Phase F Buyer vs Developer",
         "phaseFDecisionChart",
         {
@@ -204,7 +90,7 @@ def main() -> None:
             "options": {"responsive": True, "maintainAspectRatio": False},
         },
     )
-    market_chart = _chart_card(
+    market_chart = chart_card(
         "Market Reference Sample",
         "phaseFMarketChart",
         {
@@ -226,7 +112,7 @@ def main() -> None:
     )
 
     sections = {
-        "input_output": _io_html(
+        "input_output": io_html(
             "Phase F replaced the retail-scaled market proxy with the best repo-local hourly market series available, reran the buyer settlement against that source, and then executed the Case 2 PySAM developer screen so the current no-overlap story is validated with separate buyer and developer artifacts.",
             [
                 "Phase E strike and contract-risk artifacts showing no viable overlap under the proxy market series.",
@@ -250,7 +136,7 @@ flowchart TD
     F --> H[Publish comparison and screening artifacts]
     G --> H
 """.strip(),
-        "tools": _tools_html(
+        "tools": render_list(
             [
                 "`build_dppa_case_2_market_reference_artifact()` - selects and normalizes the repo-local hourly CFMP/FMP transfer series.",
                 "`run_dppa_case_2_buyer_settlement()` - recomputes the buyer view against the replaced hourly market series.",
@@ -258,14 +144,14 @@ flowchart TD
                 "`build_dppa_case_2_reopt_pysam_comparison()` and `build_dppa_case_2_developer_screening()` - keep buyer, developer, and alignment results explicit.",
             ]
         ),
-        "math": _math_html(
+        "math": math_html(
             [
                 "Market replacement prefers hourly `CFMP` over `FMP` when both exist, then normalizes VND/MWh-like values to VND/kWh before settlement use.",
                 "Buyer pass = savings versus EVN remains positive under the replaced hourly market series; developer pass = after-tax IRR clears the target hurdle.",
                 "Phase F decision = advance only if both buyer and developer pass, otherwise classify the current case as revise or reject without blending the metrics.",
             ]
         ),
-        "limits": _limits_html(
+        "limits": limits_html(
             [
                 "The replaced market reference is stronger than the prior proxy but is still transferred from another Vietnam project, so it remains a documented quasi-actual series rather than a site-certified Ninhsim dataset.",
                 "PySAM still runs the simplified Single Owner finance stack, so the developer view is a screening result rather than a lender-ready model.",
@@ -275,7 +161,7 @@ flowchart TD
                 "The chosen path won because Phase F specifically needed both proxy replacement and developer validation, and the repo already held a better local hourly CFMP source.",
             ],
         ),
-        "errors": _errors_html(
+        "errors": errors_html(
             [
                 (
                     "WARN",
@@ -287,8 +173,8 @@ flowchart TD
                 ),
             ]
         ),
-        "charts": _charts_html([decision_chart, market_chart]),
-        "open_questions": _open_questions_html(
+        "charts": charts_html([decision_chart, market_chart]),
+        "open_questions": open_questions_html(
             [
                 "Can a true Ninhsim-specific hourly CFMP/FMP dataset be sourced to replace the transferred Saigon18 market series?",
                 "Should the next screening gate require non-negative NPV or minimum DSCR in addition to the IRR hurdle?",
@@ -300,7 +186,7 @@ flowchart TD
         ),
     }
 
-    output = _render_report("DPPA Case 2 Phase F", sections)
+    output = write_case_2_report("DPPA Case 2 Phase F", REPORT_DATE, sections, REPO_ROOT)
     print(f"Report saved -> {output.relative_to(REPO_ROOT)}")
 
 

@@ -5,10 +5,9 @@ Generate Phase F HTML report for Saigon18 DPPA Case 3.
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.reporting import write_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-SKILL_TEMPLATE = phase_report_template()
 REPORT_DATE = "2026-04-21"
 PROJECT = "Saigon18 DPPA Case 3"
 REPO = "reopt-pysam-vn"
@@ -190,27 +189,21 @@ open_questions = """
 </ul>
 """
 
-html_content = SKILL_TEMPLATE.read_text(encoding="utf-8")
-
-replacements = {
-    "{{PHASE_NAME}}": PHASE_NAME,
-    "{{DATE}}": REPORT_DATE,
-    "{{PROJECT}}": PROJECT,
-    "{{REPO}}": REPO,
-    "{{INPUT_OUTPUT_CONTENT}}": input_output_content,
-    "{{MERMAID_DIAGRAM}}": mermaid_diagram,
-    "{{MATH_ALGORITHM_SECTION}}": math_section,
-    "{{TOOLS_METHODS}}": tools_section,
-    "{{CHARTS_SECTION}}": charts_section,
-    "{{LIMITATIONS_ALTERNATIVES}}": limitations_alternatives,
-    "{{ERRORS_WARNINGS_FLAGS}}": errors_section,
-    "{{OPEN_QUESTIONS}}": open_questions,
+sections = {
+    "PHASE_NAME": PHASE_NAME,
+    "DATE": REPORT_DATE,
+    "PROJECT": PROJECT,
+    "REPO": REPO,
+    "INPUT_OUTPUT_CONTENT": input_output_content,
+    "MERMAID_DIAGRAM": mermaid_diagram,
+    "MATH_ALGORITHM_SECTION": math_section,
+    "TOOLS_METHODS": tools_section,
+    "CHARTS_SECTION": charts_section,
+    "LIMITATIONS_ALTERNATIVES": limitations_alternatives,
+    "ERRORS_WARNINGS_FLAGS": errors_section,
+    "OPEN_QUESTIONS": open_questions,
 }
 
-for token, value in replacements.items():
-    html_content = html_content.replace(token, value)
-
 out_path = REPO_ROOT / "reports" / f"{REPORT_DATE}-{PHASE_NAME}.html"
-out_path.parent.mkdir(parents=True, exist_ok=True)
-out_path.write_text(html_content, encoding="utf-8")
+write_report(out_path, sections)
 print(f"Written: {out_path}")

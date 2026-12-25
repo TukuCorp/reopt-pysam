@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    chart_card,
+    charts_html,
+    errors_html,
+    io_html,
+    limits_html,
+    math_html,
+    open_questions_html,
+    render_list,
+    write_case_2_report,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-04-15"
-PROJECT = REPO_ROOT.name
-REPO = str(REPO_ROOT)
-TEMPLATE_PATH = phase_report_template()
 OUTPUT_DIR = REPO_ROOT / "reports"
 
 STRIKE = (
@@ -35,126 +41,6 @@ def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def _list_html(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def _io_html(narrative: str, inputs: list[str], outputs: list[str]) -> str:
-    return (
-        f'<p class="narrative">{narrative}</p>'
-        '<div class="io-grid">'
-        '<div class="io-col io-col--in">'
-        '<div class="io-col-label">Inputs</div>'
-        f"{_list_html(inputs)}"
-        "</div>"
-        '<div class="io-col io-col--out">'
-        '<div class="io-col-label">Outputs</div>'
-        f"{_list_html(outputs)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _tools_html(items: list[str]) -> str:
-    return _list_html(items)
-
-
-def _math_html(items: list[str]) -> str:
-    return '<div class="math-content">' + _list_html(items) + "</div>"
-
-
-def _limits_html(limitations: list[str], alternative: list[str]) -> str:
-    return (
-        '<div class="limits-grid">'
-        '<div class="limits-col limits-col--current">'
-        '<div class="limits-col-label">Limitations</div>'
-        f"{_list_html(limitations)}"
-        "</div>"
-        '<div class="limits-col limits-col--alt">'
-        '<div class="limits-col-label">2nd-Best Alternative</div>'
-        f"{_list_html(alternative)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _errors_html(entries: list[tuple[str, str]]) -> str:
-    if not entries:
-        return '<div class="no-data">Phase completed without errors, warnings, or flags.</div>'
-    badge_class = {"ERROR": "error", "WARN": "warn", "FLAG": "flag"}
-    items = []
-    for severity, text in entries:
-        items.append(
-            "<li>"
-            f'<span class="badge badge--{badge_class[severity]}">[{severity}]</span>'
-            f"<span>{text}</span>"
-            "</li>"
-        )
-    return '<ul class="errors-list">' + "".join(items) + "</ul>"
-
-
-def _charts_html(charts: list[str]) -> str:
-    return '<div class="charts-grid">' + "".join(charts) + "</div>"
-
-
-def _chart_card(title: str, canvas_id: str, chart_config: dict) -> str:
-    config_json = json.dumps(chart_config, ensure_ascii=True)
-    return (
-        '<div class="chart-card">'
-        f'<div class="chart-card-title">{title}</div>'
-        '<div class="chart-wrap">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {config_json});"
-        "</script>"
-        "</div>"
-    )
-
-
-def _open_questions_html(questions: list[str], next_steps: list[str]) -> str:
-    return (
-        '<div class="questions-grid">'
-        '<div class="questions-col questions-col--questions">'
-        '<div class="questions-col-label">Open Questions</div>'
-        f"{_list_html(questions)}"
-        "</div>"
-        '<div class="questions-col questions-col--next">'
-        '<div class="questions-col-label">Next Phase Seeds</div>'
-        f"{_list_html(next_steps)}"
-        "</div>"
-        "</div>"
-    )
-
-
-def _render_report(phase_name: str, sections: dict) -> Path:
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    replacements = {
-        "{{PHASE_NAME}}": phase_name,
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT,
-        "{{REPO}}": REPO,
-        "{{INPUT_OUTPUT_CONTENT}}": sections["input_output"],
-        "{{MERMAID_DIAGRAM}}": sections["mermaid"],
-        "{{TOOLS_METHODS}}": sections["tools"],
-        "{{MATH_ALGORITHM}}": sections["math"],
-        "{{LIMITATIONS_ALTERNATIVE}}": sections["limits"],
-        "{{ERRORS_WARNINGS}}": sections["errors"],
-        "{{CHARTS_SECTION}}": sections["charts"],
-        "{{OPEN_QUESTIONS}}": sections["open_questions"],
-    }
-    html = template
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    output_path = OUTPUT_DIR / f"{REPORT_DATE}-{_slugify(phase_name)}.html"
-    output_path.write_text(html, encoding="utf-8")
-    return output_path
-
-
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     strike = _read_json(STRIKE)
@@ -165,7 +51,7 @@ def main() -> None:
     overlap_found = strike["negotiation_summary"]["overlap_found"]
     recommended = strike["negotiation_summary"]["recommended_position"]
 
-    strike_chart = _chart_card(
+    strike_chart = chart_card(
         "Strike Sweep Buyer vs Developer",
         "phaseEStrikeChart",
         {
@@ -202,7 +88,7 @@ def main() -> None:
             },
         },
     )
-    risk_chart = _chart_card(
+    risk_chart = chart_card(
         "Adder Sensitivity Customer Delta",
         "phaseERiskChart",
         {
@@ -232,7 +118,7 @@ def main() -> None:
     )
 
     sections = {
-        "input_output": _io_html(
+        "input_output": io_html(
             "Phase E turned the frozen Phase D buyer ledger into an executable negotiation screen by sweeping strike and contract-rule variants, then comparing buyer acceptability against developer finance viability without collapsing the two views into one blended metric.",
             [
                 "Solved Phase C physical summary and Phase D buyer settlement baseline.",
@@ -256,7 +142,7 @@ flowchart TD
     E --> G
     G --> H[Publish Phase E JSON artifacts and HTML report]
 """.strip(),
-        "tools": _tools_html(
+        "tools": render_list(
             [
                 "`build_dppa_case_2_strike_sensitivity()` - replays the buyer ledger across strike variants and optional PySAM developer checks.",
                 "`build_dppa_case_2_contract_risk_sensitivity()` - stresses DPPA adder, KPP, and excess-generation treatment without changing the physical solve.",
@@ -264,14 +150,14 @@ flowchart TD
                 "Report skill template - reused the repo-standard 9-section self-contained HTML structure.",
             ]
         ),
-        "math": _math_html(
+        "math": math_html(
             [
                 "Strike sweep anchor = weighted EVN tariff x (1 - strike discount fraction), evaluated against the frozen Phase D buyer ledger and the existing developer IRR threshold.",
                 "Buyer pass = negative or zero `buyer_minus_benchmark_vnd`; developer pass = after-tax IRR greater than or equal to the target IRR fraction.",
                 "Contract-risk sweeps keep physical quantities fixed and vary only DPPA adder, KPP factor, and whether excess renewable generation creates extra CfD exposure.",
             ]
         ),
-        "limits": _limits_html(
+        "limits": limits_html(
             [
                 "The developer overlap still inherits PySAM Single Owner simplifications, so Phase E is a screening surface rather than a full negotiated contract model.",
                 "Strike overlap conclusions remain sensitive to the proxy market-price series until a trusted hourly CFMP/FMP dataset replaces it.",
@@ -281,7 +167,7 @@ flowchart TD
                 "The chosen path won because the user asked for Phase E execution now, and the repo already had enough bridge infrastructure to expose buyer-versus-developer mismatch explicitly.",
             ],
         ),
-        "errors": _errors_html(
+        "errors": errors_html(
             [
                 (
                     "WARN",
@@ -293,8 +179,8 @@ flowchart TD
                 ),
             ]
         ),
-        "charts": _charts_html([strike_chart, risk_chart]),
-        "open_questions": _open_questions_html(
+        "charts": charts_html([strike_chart, risk_chart]),
+        "open_questions": open_questions_html(
             [
                 "Which actual hourly CFMP/FMP series should replace the provisional proxy before the negotiation screen is treated as bankable?",
                 "Should later phases add a second developer hurdle such as non-negative NPV or minimum DSCR on top of IRR?",
@@ -306,7 +192,7 @@ flowchart TD
         ),
     }
 
-    output = _render_report("DPPA Case 2 Phase E", sections)
+    output = write_case_2_report("DPPA Case 2 Phase E", REPORT_DATE, sections, REPO_ROOT)
     print(f"Report saved -> {output.relative_to(REPO_ROOT)}")
 
 

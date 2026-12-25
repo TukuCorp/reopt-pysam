@@ -8,7 +8,13 @@ import argparse
 import json
 from pathlib import Path
 
-from reopt_pysam_vn.common.reporting import phase_report_template
+from reopt_pysam_vn.common.report_blocks import (
+    render_chart_block,
+    render_column,
+    render_list,
+    render_tools_table,
+)
+from reopt_pysam_vn.common.reporting import phase_report_template, render_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_JSON_IN = (
@@ -27,54 +33,7 @@ PROJECT_NAME = "Saigon18 REopt Integration"
 PHASE_NAME = "Ninhsim Customer-First Annual Path"
 
 
-def render_column(label: str, items: list[str]) -> str:
-    bullets = "".join(f"<li>{item}</li>" for item in items)
-    return (
-        '<div class="column-card">'
-        f'<h3 class="column-label">{label}</h3>'
-        '<div class="splitter"></div>'
-        f"<ul>{bullets}</ul>"
-        "</div>"
-    )
-
-
-def render_tools_table(rows: list[tuple[str, str, str]]) -> str:
-    body = "".join(
-        f"<tr><td><code>{tool}</code></td><td>{purpose}</td><td>{outcome}</td></tr>"
-        for tool, purpose, outcome in rows
-    )
-    return (
-        "<table><thead><tr><th>Tool / Method</th><th>Purpose</th><th>Outcome</th></tr></thead>"
-        f"<tbody>{body}</tbody></table>"
-    )
-
-
-def render_open_questions(items: list[str]) -> str:
-    return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
-
-
-def render_chart_block(
-    canvas_id: str,
-    chart_type: str,
-    data: dict,
-    options: dict | None = None,
-    height_px: int = 340,
-) -> str:
-    chart_json = json.dumps(
-        {"type": chart_type, "data": data, "options": options or {}},
-        ensure_ascii=True,
-    )
-    return (
-        f'<div style="position: relative; height: {height_px}px; margin-bottom: 24px;">'
-        f'<canvas id="{canvas_id}"></canvas>'
-        "</div>"
-        "<script>"
-        f"new Chart(document.getElementById('{canvas_id}'), {chart_json});"
-        "</script>"
-    )
-
-
-def build_report_html(results: dict, template_text: str) -> str:
+def build_report_html(results: dict, template: Path) -> str:
     rec = results["customer_first_recommendation"]
     annual_path = results["customer_first_annual_path"]
     review_endpoint = results["review_endpoint"]
@@ -211,7 +170,7 @@ def build_report_html(results: dict, template_text: str) -> str:
         height_px=320,
     )
 
-    limitations_html = render_open_questions(
+    limitations_html = render_list(
         [
             "This is more finance-grade than Phase 12, but it is still a post-processed replay rather than a fresh optimization under degraded production and drifting load conditions.",
             "The customer-first path won over a developer-maximizing path because the request explicitly prioritized customer best interest, so the recommendation rule refuses shortlist bands that create customer premium in the screening view.",
@@ -219,7 +178,7 @@ def build_report_html(results: dict, template_text: str) -> str:
         ]
     )
 
-    warnings_html = render_open_questions(
+    warnings_html = render_list(
         [
             "Unmatched renewable pricing still uses a proxy tied to the EVN benchmark rather than a project-specific merchant forecast, so merchant-value results should be treated as directional.",
             "No new Julia solve was run in this phase, so the annual path inherits the original optimized design and dispatch shape from the solved year-one scenario.",
@@ -228,7 +187,7 @@ def build_report_html(results: dict, template_text: str) -> str:
     )
 
     open_questions_html = (
-        render_open_questions(
+        render_list(
             [
                 review_endpoint["question"],
                 f"Recommended band: {rec['recommended_band_label']} at {rec['year_one_cppa_strike_vnd_per_kwh']:.2f} VND/kWh.",
@@ -242,13 +201,13 @@ def build_report_html(results: dict, template_text: str) -> str:
         + "</p>"
     )
 
-    replacements = {
-        "{{PHASE_NAME}}": PHASE_NAME,
-        "{{DATE}}": REPORT_DATE,
-        "{{PROJECT}}": PROJECT_NAME,
-        "{{REPO}}": REPO_ROOT.name,
-        "{{INPUT_OUTPUT_CONTENT}}": input_output_html,
-        "{{MERMAID_DIAGRAM}}": """flowchart TD
+    sections = {
+        "PHASE_NAME": PHASE_NAME,
+        "DATE": REPORT_DATE,
+        "PROJECT": PROJECT_NAME,
+        "REPO": REPO_ROOT.name,
+        "INPUT_OUTPUT_CONTENT": input_output_html,
+        "MERMAID_DIAGRAM": """flowchart TD
 A[Phase 12 shortlist] --> B[Choose customer-first rule]
 B --> C[Write failing annual-path regressions]
 C --> D[Replay solved delivery plus export shapes]
@@ -259,18 +218,14 @@ F -- No --> H[Fall back to lower-risk band]
 G --> I[Regenerate machine-readable annual-path artifact]
 H --> I
 I --> J[Publish synced HTML report for self-review]""",
-        "{{MATH_ALGORITHM_SECTION}}": math_html,
-        "{{TOOLS_METHODS}}": tools_html,
-        "{{CHARTS_SECTION}}": charts_html,
-        "{{LIMITATIONS_ALTERNATIVES}}": limitations_html,
-        "{{ERRORS_WARNINGS_FLAGS}}": warnings_html,
-        "{{OPEN_QUESTIONS}}": open_questions_html,
+        "MATH_ALGORITHM_SECTION": math_html,
+        "TOOLS_METHODS": tools_html,
+        "CHARTS_SECTION": charts_html,
+        "LIMITATIONS_ALTERNATIVES": limitations_html,
+        "ERRORS_WARNINGS_FLAGS": warnings_html,
+        "OPEN_QUESTIONS": open_questions_html,
     }
-
-    html = template_text
-    for token, value in replacements.items():
-        html = html.replace(token, value)
-    return html
+    return render_report(sections, template=template)
 
 
 def parse_args() -> argparse.Namespace:
@@ -302,8 +257,7 @@ def main() -> None:
     html_out = Path(args.html_out)
 
     results = json.loads(input_path.read_text(encoding="utf-8"))
-    template_text = template_path.read_text(encoding="utf-8")
-    html = build_report_html(results, template_text)
+    html = build_report_html(results, template_path)
 
     html_out.parent.mkdir(parents=True, exist_ok=True)
     html_out.write_text(html, encoding="utf-8")

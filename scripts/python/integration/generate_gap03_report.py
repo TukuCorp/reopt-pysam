@@ -10,39 +10,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from reopt_pysam_vn.common.reporting import write_report
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
-TEMPLATE = REPO_ROOT / "assets" / "report-template.html"
 REPORTS_DIR = REPO_ROOT / "reports"
-
-PLACEHOLDERS = (
-    "PHASE_NAME",
-    "PROJECT",
-    "DATE",
-    "REPO",
-    "INPUT_OUTPUT_CONTENT",
-    "MERMAID_DIAGRAM",
-    "MATH_ALGORITHM_SECTION",
-    "TOOLS_METHODS",
-    "CHARTS_SECTION",
-    "LIMITATIONS_ALTERNATIVES",
-    "ERRORS_WARNINGS_FLAGS",
-    "OPEN_QUESTIONS",
-)
-
-
-def render(sections: dict[str, str]) -> str:
-    html = TEMPLATE.read_text(encoding="utf-8")
-    for key in PLACEHOLDERS:
-        html = html.replace("{{" + key + "}}", sections.get(key, ""))
-    return html
-
-
-def write_report(slug: str, sections: dict[str, str]) -> Path:
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = REPORTS_DIR / f"{slug}.html"
-    out_path.write_text(render(sections), encoding="utf-8")
-    return out_path
-
 
 # --------------------------------------------------------------------------
 # Phase content
@@ -344,7 +315,7 @@ def main() -> None:
 
     sections = PHASES[args.phase]()
     slug = f"{args.date}-gap03-{args.phase}"
-    out = write_report(slug, sections)
+    out = write_report(REPORTS_DIR / f"{slug}.html", sections)
     print(f"wrote {out.relative_to(REPO_ROOT)}")
 
 
