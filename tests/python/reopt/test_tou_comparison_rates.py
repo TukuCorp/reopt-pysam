@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
+
+from reopt_pysam_vn.reopt import regime_runner
 
 from scripts.python.reopt import run_tou_comparison
 
@@ -18,6 +21,10 @@ def test_the_two_regimes_get_different_hourly_rates(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     out = tmp_path / "out"
+    # The rates are written before Julia starts, and CI has no Julia.
+    monkeypatch.setattr(
+        regime_runner, "_run_julia_scenario", lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "", "")
+    )
     monkeypatch.setattr("sys.argv", ["run", "--scenarios", str(scenario), "--output-root", str(out)])
 
     run_tou_comparison.main()
