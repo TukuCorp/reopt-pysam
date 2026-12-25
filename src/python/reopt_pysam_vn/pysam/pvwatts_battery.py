@@ -288,6 +288,9 @@ def run_pvwatts_battery_single_owner_model(
         float(inputs.ppa_escalation_rate_fraction) * 100.0
     ]
 
+    financial_model.SystemOutput.degradation = [
+        float(inputs.degradation_fraction_per_year) * 100.0
+    ]
     financial_model.Revenue.ppa_soln_mode = 1
     financial_model.Revenue.ppa_price_input = [
         float(inputs.ppa_price_input_usd_per_kwh)
