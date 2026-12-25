@@ -32,6 +32,16 @@ def slugify(path: Path) -> str:
     return "".join(out).strip("-") or "scenario"
 
 
+def write_untariffed_scenario(scenario_path: Path, out_dir: Path) -> Path:
+    """Copy a scenario without its baked hourly rates, so each regime writes its own."""
+    scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
+    scenario.get("ElectricTariff", {}).pop("tou_energy_rates_per_kwh", None)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / scenario_path.name
+    out_path.write_text(json.dumps(scenario, indent=2), encoding="utf-8")
+    return out_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run TOU comparison across two regimes.")
     parser.add_argument("--scenarios", nargs="+", required=True, help="Paths to base scenario JSONs")
@@ -47,11 +57,12 @@ def main() -> None:
     for scenario_path in args.scenarios:
         scenario_path = Path(scenario_path).resolve()
         scenario_slug = slugify(scenario_path)
+        base_path = write_untariffed_scenario(scenario_path, output_root / scenario_slug / "base")
 
         scenario_runs = []
         for regime_id in regime_ids:
             runs = build_regime_matrix(
-                scenario_path=scenario_path,
+                scenario_path=base_path,
                 regime_ids=[regime_id],
                 assumption_set_ids=["base"],
                 result_store_root=output_root / scenario_slug,
