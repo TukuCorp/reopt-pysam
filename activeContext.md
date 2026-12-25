@@ -44,6 +44,22 @@ Goal: less code, exactly the same results.
 - `sweep_56.py`: runs 44 scenarios, not 56; `generate_bess_economics_report.py`: the CAPEX bar of the tornado chart is inverted
 - `extract_excel_inputs.py`: a blank PV size falls back to a value 1000x too large; `ingestion/synthesize.py`: still calls the expired API domain
 
+## Faster checks (2026-12-25)
+
+Goal: shorter waits for agents and CI, and no more red weekly runs.
+
+**Plan**
+- [x] Find why the weekly CI run kept failing, and stop it recurring
+- [x] Measure the suite, then speed up what costs most
+- [x] Try a pip cache in CI: dropped, most of the install time is unpacking
+- [ ] Time three runs before and after
+
+**Results**
+- CI was red on every push and weekly run from 2026-09-14 to 2026-12-21 because a review date in `docs/regulatory-watch.md` had passed. The 23 Dec commit moved the dates, so it would have gone red again on 2027-01-19. The dates now have their own CI job: pushes warn, only the weekly run fails.
+- A cheaper coverage tracer takes the full local gate (ruff, mypy, suite in three parts) from 121 s to 48 s, with the same tests and covered lines. CI's 3.10 leg cannot use it.
+
+**For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18.
+
 ## Environment
 - PySAM 7.1.0 + python-pptx 1.0.2 live in the repo **`.venv` (Python 3.12)** — use `.venv\Scripts\python.exe` for PySAM/PVWatts, the deck pipeline, and the test suite. System Python 3.14 has no PySAM wheel (code falls back to a synthetic profile).
 - Tests: `.\tests\run_all_tests.ps1` (PowerShell runner) or `pytest tests/python/...`.

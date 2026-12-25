@@ -56,13 +56,18 @@ on a weekly `cron` schedule:
 ```bash
 PYTHONPATH= python -m pytest tests/python \
   -m "not network and not requires_artifacts and not golden_machine and not requires_julia and not requires_nrel_key and not requires_pysam_resource" \
-  -rs -q --cov=reopt_pysam_vn --cov-report=term-missing
+  -rs -q --cov=reopt_pysam_vn --cov-report=term-missing --cov-fail-under=82
 ```
 
 with `REOPT_PYSAM_VN_MAX_SKIPS: "0"` set — a skip budget enforced by
 `tests/conftest.py` that fails the build if any test in the portable suite
 skips (so the number cannot drift upward unnoticed). `-rs` prints every skip
-reason in the log.
+reason in the log. `REOPT_PYSAM_VN_MAX_DESELECTED: "21"` does the same for tests
+the marker filter leaves out.
+
+Coverage uses Python's `sys.monitoring` (`[tool.coverage.run]` in
+`pyproject.toml`), which makes the suite more than twice as fast on Python 3.12.
+Python 3.10 falls back to the slower tracer.
 
 That means:
 
