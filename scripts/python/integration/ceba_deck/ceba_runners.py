@@ -713,10 +713,10 @@ def run_C01_overcontracting_cap(check: Check) -> dict:
 
 def run_C02_load_shape_overlap(check: Check) -> dict:
     """Solar at midday vs factory all-day — low overlap."""
-    # 12h of solar, 24h of load: overlap = 12h of solar coincident with load.
+    # Each day: 12h of solar against 24h of flat load.
     hours = 8760
     load = [10.0] * hours
-    gen = [10.0] * 12 + [0.0] * (hours - 12)
+    gen = ([0.0] * 6 + [10.0] * 12 + [0.0] * 6) * 365
     cfmp = 1_400.0 * 1.026 * 1.008
     tariff = [cfmp] * hours
     fmp = [1_400.0] * hours
@@ -739,9 +739,9 @@ def run_C02_load_shape_overlap(check: Check) -> dict:
     result = compute_hourly_settlement(load, gen, tariff, fmp, params)
     matched = result.annual_summary["matched_mwh"]
     total_gen = sum(gen) / 1000.0
-    overlap_frac = matched / total_gen if total_gen else 0.0
+    covered_frac = matched / (sum(load) / 1000.0)
     return {
-        "value": f"daytime overlap = {overlap_frac:.0%}",
+        "value": f"solar covers {covered_frac:.0%} of a flat 24h load",
         "extra": {"matched_mwh": matched, "gen_mwh": total_gen},
     }
 
@@ -882,7 +882,7 @@ def run_C05_bankability_floor(check: Check) -> dict:
 
 
 def run_C06_daytime_vs_night_economics(check: Check) -> dict:
-    """Daytime profile yields positive buyer savings; night profile does not."""
+    """Compare solar coverage and buyer cost for a daytime and a night load."""
     hours = 8760
     cfmp = 1_400.0 * 1.026 * 1.008
     tariff = [cfmp] * hours
@@ -903,14 +903,19 @@ def run_C06_daytime_vs_night_economics(check: Check) -> dict:
         kpp_pct=2.7263,
     )
     # Daytime: load concentrated in solar window
-    load_day = [0.0] * 6 + [10.0] * 12 + [0.0] * 6 + (hours - 24) * [0.0]
+    load_day = ([0.0] * 6 + [10.0] * 12 + [0.0] * 6) * 365
     # Night-heavy: load outside solar window
-    load_night = [10.0] * 6 + [0.0] * 12 + [10.0] * 6 + (hours - 24) * [0.0]
-    gen = [0.0] * 6 + [10.0] * 12 + [0.0] * 6 + (hours - 24) * [0.0]
+    load_night = ([10.0] * 6 + [0.0] * 12 + [10.0] * 6) * 365
+    gen = load_day
     r_day = compute_hourly_settlement(load_day, gen, tariff, fmp, params)
     r_night = compute_hourly_settlement(load_night, gen, tariff, fmp, params)
+    day, night = r_day.annual_summary, r_night.annual_summary
+    coverage = [s["matched_mwh"] / (sum(kw) / 1000.0) for s, kw in ((day, load_day), (night, load_night))]
     return {
-        "value": "daytime > night on cost / coverage",
+        "value": (
+            f"solar covers {coverage[0]:.0%} of the daytime load and {coverage[1]:.0%} of the night load; "
+            f"buyer pays {day['buyer_blended_rate_vnd_kwh']:,.0f} vs {night['buyer_blended_rate_vnd_kwh']:,.0f} VND/kWh"
+        ),
         "extra": {
             "daytime_matched_mwh": r_day.annual_summary["matched_mwh"],
             "night_matched_mwh": r_night.annual_summary["matched_mwh"],
