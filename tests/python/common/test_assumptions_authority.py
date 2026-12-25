@@ -25,7 +25,7 @@ TASK_03_02_FILES = [
     "scripts/python/reopt/dppa_settlement.py",
     "scripts/python/reopt/fmp_sensitivity.py",
 ]
-SAMSUNG_PINNED_FILE = "src/python/reopt_pysam_vn/integration/dppa_samsung_ttc.py"
+SAMSUNG_PINNED_FILES = "src/python/reopt_pysam_vn/integration/dppa_samsung_ttc*.py"
 
 
 def _vn_with_rate(vn: VNData, rate: float) -> VNData:
@@ -77,5 +77,5 @@ def test_general_purpose_modules_do_not_pin_caller_value():
 
 def test_samsung_path_retains_the_single_deliberate_pin():
     """The parity-gated Samsung path keeps its one pin on purpose (ASM-009/CON-001)."""
-    text = (REPO_ROOT / SAMSUNG_PINNED_FILE).read_text(encoding="utf-8")
+    text = "".join(path.read_text(encoding="utf-8") for path in REPO_ROOT.glob(SAMSUNG_PINNED_FILES))
     assert text.count("caller_value=26_400.0") == 1

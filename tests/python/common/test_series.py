@@ -81,8 +81,11 @@ class TestReoptResultReaders:
     [
         "dppa_case_1",
         "dppa_case_2",
+        "dppa_case_2_decision",
+        "dppa_case_2_definition",
         "dppa_case_3",
         "dppa_samsung_ttc",
+        "dppa_samsung_ttc_inputs",
         "ninhsim_solar_storage_60pct",
     ],
 )
