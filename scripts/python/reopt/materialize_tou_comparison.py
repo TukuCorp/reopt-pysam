@@ -15,10 +15,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
-from reopt_pysam_vn.reopt.preprocess import apply_vietnam_defaults, load_vietnam_data, resolve_vietnam_regime
+from reopt_pysam_vn.reopt.preprocess import (
+    _deep_merge_dicts,
+    apply_vietnam_defaults,
+    load_vietnam_data,
+    resolve_vietnam_regime,
+)
 from reopt_pysam_vn.reopt.regime_runner import (
     DEFAULT_ASSUMPTION_SET_DIR,
-    _deep_merge,
     _read_json,
     _slugify,
     _template_context,
@@ -61,7 +65,7 @@ def materialize_tou_scenario(scenario_path: Path, regime_id: str) -> dict:
         for key in HARDCODED_TARIFF_KEYS:
             scenario["ElectricTariff"].pop(key, None)
 
-    scenario = _deep_merge(scenario, assumption_set["scenario_overrides"])
+    scenario = _deep_merge_dicts(scenario, assumption_set["scenario_overrides"])
     apply_vietnam_defaults(
         scenario,
         vn,

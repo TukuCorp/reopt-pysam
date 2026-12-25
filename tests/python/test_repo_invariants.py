@@ -8,7 +8,10 @@ PHASE-02.
 
 from __future__ import annotations
 
+import ast
 import datetime
+import importlib
+import importlib.util
 import re
 import subprocess
 from pathlib import Path
@@ -132,3 +135,22 @@ def test_no_python_file_is_over_a_thousand_lines():
         and (count := len((REPO_ROOT / path).read_text(encoding="utf-8").splitlines())) > 1000
     }
     assert not too_long
+
+
+def test_scripts_import_only_names_the_package_has():
+    """Most scripts run by hand, so no other test notices when a helper they import is removed."""
+    missing = []
+    for path in _tracked_files("scripts/python"):
+        if not path.endswith(".py"):
+            continue
+        for node in ast.walk(ast.parse((REPO_ROOT / path).read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.ImportFrom) or not (node.module or "").startswith("reopt_pysam_vn"):
+                continue
+            module = importlib.import_module(node.module)
+            for alias in node.names:
+                is_package = hasattr(module, "__path__")
+                if not hasattr(module, alias.name) and not (
+                    is_package and importlib.util.find_spec(f"{node.module}.{alias.name}")
+                ):
+                    missing.append(f"{path}:{node.lineno} {node.module}.{alias.name}")
+    assert not missing
