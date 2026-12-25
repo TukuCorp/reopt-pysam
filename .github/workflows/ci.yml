@@ -4,10 +4,18 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "0 2 * * 1"   # Mondays 02:00 UTC — catches date-based invariants
-                          # and dependency drift between pushes
+    - cron: "0 2 * * 1"   # Mondays 02:00 UTC — catches overdue policy
+                          # reviews and dependency drift between pushes
 
 jobs:
+  review-dates:
+    # An overdue policy review warns on pushes and fails only the weekly run,
+    # so it cannot hide a real test failure.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/python/reopt/check_review_dates.py ${{ github.event_name == 'schedule' && '--strict' || '' }}
+
   test:
     runs-on: ubuntu-latest
     strategy:

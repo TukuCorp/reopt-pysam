@@ -45,6 +45,10 @@ python -m pytest tests/python/reopt/test_integration.py::TestAPIIntegration::tes
 
 ## What CI Actually Runs
 
+A separate `review-dates` job checks the policy review dates in
+`docs/regulatory-watch.md`. It warns on pushes and fails only on the weekly run;
+see the last one with `gh run list --event schedule --limit 1`.
+
 CI (`.github/workflows/ci.yml`) runs exactly one test command, against a pinned
 dependency set (`pip install -e ".[webapp,dev]" -c constraints-ci.txt`) and also
 on a weekly `cron` schedule:

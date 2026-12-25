@@ -6,6 +6,10 @@ regulatory change, add or update a row here in the same commit. A row whose
 Status is `STALE` blocks new client-facing analysis that relies on that file
 until it is refreshed.
 
+CI reads the `Next review` dates (`scripts/python/reopt/check_review_dates.py`).
+From 14 days before a date, every push shows a warning. Once the date has
+passed, the weekly `review-dates` job fails; the test jobs and pushes do not.
+
 | Manifest key | Active file | Governing instrument(s) | Known supersession | Status | Last verified | Next review |
 |---|---|---|---|---|---|---|
 | tariff | vn_tariff_2026_decision2892.json | Decision 2892/QD-BCT (rates, eff. 2026-11-01), Decision 1305/QD-EVN (average price), Decision 963/QD-BCT (TOU windows), Decision 14/2025 (structure), Decree 146/2025 (two-part trial) | Supersedes Decision 1279/QD-BCT rates and the 2,204.0655 average price in vn_tariff_2025.json | CURRENT | 2026-12-23 | 2027-02-01 |

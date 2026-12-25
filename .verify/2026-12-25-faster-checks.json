@@ -1,0 +1,28 @@
+{
+  "task": "faster checks and a CI that stays green",
+  "claims": [
+    {
+      "id": "review-dates",
+      "claim": "an overdue review warns on a push, fails the weekly run, and an unreadable table always fails",
+      "run": "python -m pytest -q tests/python/reopt/test_check_review_dates.py tests/python/test_repo_invariants.py"
+    },
+    {
+      "id": "overdue-push",
+      "claim": "with the tracked table, a push after a passed date exits 0 and names the row",
+      "run": "python scripts/python/reopt/check_review_dates.py --today 2030-01-01",
+      "expect_output": "::warning::tariff policy data is overdue"
+    },
+    {
+      "id": "overdue-weekly",
+      "claim": "the weekly run after a passed date exits 1",
+      "run": "python scripts/python/reopt/check_review_dates.py --today 2030-01-01 --strict",
+      "expect_exit": 1,
+      "expect_output": "::error::tariff policy data is overdue"
+    },
+    {
+      "id": "lint-types",
+      "claim": "ruff and mypy pass as CI runs them",
+      "run": "python -m ruff check src scripts tests && python -m mypy src/python/reopt_pysam_vn/analysis src/python/reopt_pysam_vn/webapp"
+    }
+  ]
+}
