@@ -188,9 +188,9 @@ def main() -> None:
 
     pysam_result = run_single_owner_model(so_inputs)
 
-    npv = pysam_result.get("outputs", {}).get("project_return_aftertax_npv")
+    npv = pysam_result.get("outputs", {}).get("project_return_aftertax_npv_usd")
     min_dscr = pysam_result.get("outputs", {}).get("min_dscr")
-    irr = pysam_result.get("outputs", {}).get("project_return_aftertax_irr")
+    irr = pysam_result.get("outputs", {}).get("project_return_aftertax_irr_fraction")
 
     decision, reason = screening_decision(npv, min_dscr)
 
