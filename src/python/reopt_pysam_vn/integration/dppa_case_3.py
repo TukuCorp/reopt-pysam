@@ -29,11 +29,15 @@ BESS_BOUND_FACTOR_LOW = 0.75
 BESS_BOUND_FACTOR_HIGH = 1.50
 
 
-def _compute_weighted_evn_from_tou(tou_series: list[float]) -> float:
-    values = [float(v) for v in tou_series[:8760]]
-    if not values:
+def _compute_weighted_evn_from_tou(
+    tou_series: list[float], load_kw: list[float]
+) -> float:
+    """Average EVN price the load actually pays: each hour's rate weighted by its kWh."""
+    pairs = [(float(r), float(kw)) for r, kw in zip(tou_series[:8760], load_kw[:8760])]
+    total_kwh = sum(kw for _, kw in pairs)
+    if total_kwh <= 0:
         return 0.0
-    return sum(values) / len(values)
+    return sum(r * kw for r, kw in pairs) / total_kwh
 
 
 def _build_tou_from_tariff_assumptions(assumptions: dict) -> list[float]:
@@ -65,7 +69,7 @@ def build_dppa_case_3_phase_a_definition(extracted: dict) -> dict:
     assumptions = extracted.get("assumptions", {})
     load_kw = extracted.get("loads_kw", [])
     tou_series = _build_tou_from_tariff_assumptions(assumptions)
-    weighted_evn = _compute_weighted_evn_from_tou(tou_series)
+    weighted_evn = _compute_weighted_evn_from_tou(tou_series, load_kw)
     annual_load_kwh = sum(float(v) for v in load_kw[:8760])
     annual_load_gwh = annual_load_kwh / 1e6
     peak_load_kw = float(extracted.get("peak_load_kw", max(load_kw) if load_kw else 0))
@@ -221,7 +225,7 @@ def build_dppa_case_3_input_package(
     tou = load_saigon18_tou_series(extracted)
     annual_load_kwh = sum(load)
     annual_cfmp_mean = sum(cfmp) / len(cfmp) if cfmp else 0.0
-    weighted_evn = _compute_weighted_evn_from_tou(tou)
+    weighted_evn = _compute_weighted_evn_from_tou(tou, load)
     return {
         "model": "Saigon18 DPPA Case 3 Input Package",
         "status": "canonical",
