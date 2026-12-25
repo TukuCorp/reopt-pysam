@@ -14,11 +14,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
-from reopt_pysam_vn.reopt.regime_runner import build_regime_matrix
+from reopt_pysam_vn.reopt.regime_runner import build_regime_matrix, materialize_regime_scenario
 
 REGIME_NEW = "decision_963_2026_current"
 REGIME_LEGACY = "decision_14_2025_legacy"
 COMPARISON_ROOT = REPO_ROOT / "artifacts" / "results" / "tou_comparison"
+# Assumption: baked EVN rates sit within 6% of today's (older FX and rounding), while a
+# negotiated price such as EVN less 15% does not.
+EVN_RATE_TOLERANCE = 0.10
 
 
 def slugify(path: Path) -> str:
@@ -42,6 +45,22 @@ def write_untariffed_scenario(scenario_path: Path, out_dir: Path) -> Path:
     return out_path
 
 
+def has_own_tariff(scenario_path: Path, base_path: Path) -> bool:
+    """Whether the scenario's baked rates are a negotiated price, not EVN's rates in either regime."""
+    scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
+    baked = scenario.get("ElectricTariff", {}).get("tou_energy_rates_per_kwh")
+    if not baked:
+        return False
+    for regime_id in (REGIME_NEW, REGIME_LEGACY):
+        run = materialize_regime_scenario(
+            base_path, regime_id, "base", generated_root=base_path.parent, result_store_root=base_path.parent
+        )
+        evn = run["scenario"]["ElectricTariff"]["tou_energy_rates_per_kwh"]
+        if all(abs(b - e) <= EVN_RATE_TOLERANCE * e for b, e in zip(baked, evn, strict=True)):
+            return False
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run TOU comparison across two regimes.")
     parser.add_argument("--scenarios", nargs="+", required=True, help="Paths to base scenario JSONs")
@@ -58,6 +77,9 @@ def main() -> None:
         scenario_path = Path(scenario_path).resolve()
         scenario_slug = slugify(scenario_path)
         base_path = write_untariffed_scenario(scenario_path, output_root / scenario_slug / "base")
+        if has_own_tariff(scenario_path, base_path):
+            print(f"  {scenario_slug}: skipped, it has its own tariff, so EVN regimes do not apply")
+            continue
 
         scenario_runs = []
         for regime_id in regime_ids:
