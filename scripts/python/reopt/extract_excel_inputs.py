@@ -90,12 +90,12 @@ def extract_assumption(assump_ws) -> dict:
         return assump_ws.cell(row=row, column=col).value
 
     # Map Excel row → parameter (col B = column 2, col P = column 16)
-    solar_kw = _safe_float(cell(15, 2), PV_KW_RATED) * 1_000  # MWp → kW
-    # Row 15 col B stores MWp; handle both MWp (<100) and kW (>1000)
-    if solar_kw < 1_000:
-        solar_kw = solar_kw * 1_000  # was in MWp, convert to kW
-    if solar_kw == 0:
-        solar_kw = PV_KW_RATED  # fallback
+    # Row 15 col B stores MWp; handle both MWp (<1000) and kW, and a blank cell
+    solar_cell = _safe_float(cell(15, 2), 0.0)
+    if solar_cell == 0:
+        solar_kw = PV_KW_RATED  # already kW
+    else:
+        solar_kw = solar_cell * 1_000 if solar_cell < 1_000 else solar_cell
 
     pr = _safe_float(cell(16, 2), 0.8086)  # performance ratio
     annual_yield_gwh = _safe_float(cell(18, 2), 71.808)  # GWh — may be in MWh
