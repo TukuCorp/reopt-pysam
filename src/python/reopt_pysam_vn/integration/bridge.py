@@ -12,7 +12,7 @@ from reopt_pysam_vn.integration.ninhsim_solar_storage_60pct import (
     calculate_ninhsim_developer_revenue_path,
     calculate_ninhsim_fixed_strike,
 )
-from reopt_pysam_vn.pysam.config import build_vietnam_finance_defaults
+from reopt_pysam_vn.pysam.config import VietnamFinanceDefaults, build_vietnam_finance_defaults
 from reopt_pysam_vn.pysam.ppa import convert_vnd_to_usd
 from reopt_pysam_vn.pysam.pvwatts_battery import (
     PVWattsBatterySingleOwnerInputs,
@@ -40,6 +40,33 @@ def _value_or_default(container: dict, key: str, default: float) -> float:
     return float(value)
 
 
+def _finance_kwargs(reopt_results: dict, financial: dict, defaults: VietnamFinanceDefaults) -> dict[str, Any]:
+    """Arguments every builder takes the same way: scenario values first, Vietnam defaults otherwise."""
+    results_financial = reopt_results.get("Financial", {})
+    return {
+        "installed_cost_usd": float(
+            results_financial.get("initial_capital_costs_after_incentives")
+            or results_financial.get("initial_capital_costs")
+            or 0.0
+        ),
+        "analysis_years": int(financial.get("analysis_years") or defaults.analysis_years),
+        "debt_fraction": defaults.debt_fraction,
+        "debt_interest_rate_fraction": defaults.debt_interest_rate_fraction,
+        "debt_tenor_years": defaults.debt_tenor_years,
+        "inflation_rate_fraction": defaults.inflation_rate_fraction,
+        **{
+            argument: _value_or_default(financial, key, getattr(defaults, key))
+            for argument, key in (
+                ("owner_tax_rate_fraction", "owner_tax_rate_fraction"),
+                ("owner_discount_rate_fraction", "owner_discount_rate_fraction"),
+                ("offtaker_discount_rate_fraction", "offtaker_discount_rate_fraction"),
+                ("ppa_escalation_rate_fraction", "elec_cost_escalation_rate_fraction"),
+                ("om_escalation_rate_fraction", "om_cost_escalation_rate_fraction"),
+            )
+        },
+    }
+
+
 def _build_ninhsim_generation_profile_kw(reopt_results: dict) -> list[float]:
     pv_to_load = _float_list(
         reopt_results.get("PV", {}).get("electric_to_load_series_kw", [])
@@ -55,6 +82,9 @@ def _build_ninhsim_generation_profile_kw(reopt_results: dict) -> list[float]:
         raise ValueError(
             "Ninhsim Phase 4 bridge requires PV, Wind, and ElectricStorage delivery series."
         )
+
+    if not len(pv_to_load) == len(wind_to_load) == len(storage_to_load):
+        raise ValueError("Ninhsim Phase 4 delivery series length mismatch.")
 
     return _sum_series(pv_to_load, wind_to_load, storage_to_load)
 
@@ -141,47 +171,11 @@ def build_dppa_case_2_single_owner_inputs(
         system_capacity_kw=pv_size_kw,
         generation_profile_kw=generation_profile_kw,
         annual_generation_kwh=sum(generation_profile_kw),
-        installed_cost_usd=float(
-            reopt_results.get("Financial", {}).get(
-                "initial_capital_costs_after_incentives"
-            )
-            or reopt_results.get("Financial", {}).get("initial_capital_costs")
-            or 0.0
-        ),
         fixed_om_usd_per_year=fixed_om_usd_per_year,
         ppa_price_input_usd_per_kwh=strike_vnd_per_kwh / exchange_rate,
-        analysis_years=int(financial.get("analysis_years") or defaults.analysis_years),
-        debt_fraction=defaults.debt_fraction,
         target_irr_fraction=DEFAULT_TARGET_DEVELOPER_IRR_FRACTION,
-        owner_tax_rate_fraction=_value_or_default(
-            financial,
-            "owner_tax_rate_fraction",
-            defaults.owner_tax_rate_fraction,
-        ),
-        owner_discount_rate_fraction=_value_or_default(
-            financial,
-            "owner_discount_rate_fraction",
-            defaults.owner_discount_rate_fraction,
-        ),
-        offtaker_discount_rate_fraction=_value_or_default(
-            financial,
-            "offtaker_discount_rate_fraction",
-            defaults.offtaker_discount_rate_fraction,
-        ),
-        inflation_rate_fraction=defaults.inflation_rate_fraction,
-        debt_interest_rate_fraction=defaults.debt_interest_rate_fraction,
-        debt_tenor_years=defaults.debt_tenor_years,
-        ppa_escalation_rate_fraction=_value_or_default(
-            financial,
-            "elec_cost_escalation_rate_fraction",
-            defaults.elec_cost_escalation_rate_fraction,
-        ),
-        om_escalation_rate_fraction=_value_or_default(
-            financial,
-            "om_cost_escalation_rate_fraction",
-            defaults.om_cost_escalation_rate_fraction,
-        ),
         depreciation_schedule=defaults.depreciation_schedule,
+        **_finance_kwargs(reopt_results, financial, defaults),
         metadata={
             "source_case": "ninhsim_dppa_case_2",
             "contract_type": scenario.get("_meta", {}).get(
@@ -229,50 +223,14 @@ def build_ninhsim_single_owner_inputs(
         system_capacity_kw=pv_size_kw + wind_size_kw,
         generation_profile_kw=generation_profile_kw,
         annual_generation_kwh=sum(generation_profile_kw),
-        installed_cost_usd=float(
-            reopt_results.get("Financial", {}).get(
-                "initial_capital_costs_after_incentives"
-            )
-            or reopt_results.get("Financial", {}).get("initial_capital_costs")
-            or 0.0
-        ),
         fixed_om_usd_per_year=fixed_om_usd_per_year,
         ppa_price_input_usd_per_kwh=convert_vnd_to_usd(
             ppa_price_vnd_per_kwh,
             vn.exchange_rate,
         ),
-        analysis_years=int(financial.get("analysis_years") or defaults.analysis_years),
-        debt_fraction=defaults.debt_fraction,
         target_irr_fraction=DEFAULT_TARGET_DEVELOPER_IRR_FRACTION,
-        owner_tax_rate_fraction=_value_or_default(
-            financial,
-            "owner_tax_rate_fraction",
-            defaults.owner_tax_rate_fraction,
-        ),
-        owner_discount_rate_fraction=_value_or_default(
-            financial,
-            "owner_discount_rate_fraction",
-            defaults.owner_discount_rate_fraction,
-        ),
-        offtaker_discount_rate_fraction=_value_or_default(
-            financial,
-            "offtaker_discount_rate_fraction",
-            defaults.offtaker_discount_rate_fraction,
-        ),
-        inflation_rate_fraction=defaults.inflation_rate_fraction,
-        debt_interest_rate_fraction=defaults.debt_interest_rate_fraction,
-        debt_tenor_years=defaults.debt_tenor_years,
-        ppa_escalation_rate_fraction=_value_or_default(
-            financial,
-            "elec_cost_escalation_rate_fraction",
-            defaults.elec_cost_escalation_rate_fraction,
-        ),
-        om_escalation_rate_fraction=_value_or_default(
-            financial,
-            "om_cost_escalation_rate_fraction",
-            defaults.om_cost_escalation_rate_fraction,
-        ),
         depreciation_schedule=defaults.depreciation_schedule,
+        **_finance_kwargs(reopt_results, financial, defaults),
         metadata={
             "source_case": "ninhsim",
             "recommended_band_label": candidate["band_label"],
@@ -336,47 +294,11 @@ def build_ninhsim_solar_storage_single_owner_inputs(
         system_capacity_kw=pv_size_kw,
         generation_profile_kw=generation_profile_kw,
         annual_generation_kwh=sum(generation_profile_kw),
-        installed_cost_usd=float(
-            reopt_results.get("Financial", {}).get(
-                "initial_capital_costs_after_incentives"
-            )
-            or reopt_results.get("Financial", {}).get("initial_capital_costs")
-            or 0.0
-        ),
         fixed_om_usd_per_year=fixed_om_usd_per_year,
         ppa_price_input_usd_per_kwh=realized_price_usd_per_kwh,
-        analysis_years=int(financial.get("analysis_years") or defaults.analysis_years),
-        debt_fraction=defaults.debt_fraction,
         target_irr_fraction=DEFAULT_TARGET_DEVELOPER_IRR_FRACTION,
-        owner_tax_rate_fraction=_value_or_default(
-            financial,
-            "owner_tax_rate_fraction",
-            defaults.owner_tax_rate_fraction,
-        ),
-        owner_discount_rate_fraction=_value_or_default(
-            financial,
-            "owner_discount_rate_fraction",
-            defaults.owner_discount_rate_fraction,
-        ),
-        offtaker_discount_rate_fraction=_value_or_default(
-            financial,
-            "offtaker_discount_rate_fraction",
-            defaults.offtaker_discount_rate_fraction,
-        ),
-        inflation_rate_fraction=defaults.inflation_rate_fraction,
-        debt_interest_rate_fraction=defaults.debt_interest_rate_fraction,
-        debt_tenor_years=defaults.debt_tenor_years,
-        ppa_escalation_rate_fraction=_value_or_default(
-            financial,
-            "elec_cost_escalation_rate_fraction",
-            defaults.elec_cost_escalation_rate_fraction,
-        ),
-        om_escalation_rate_fraction=_value_or_default(
-            financial,
-            "om_cost_escalation_rate_fraction",
-            defaults.om_cost_escalation_rate_fraction,
-        ),
         depreciation_schedule=defaults.depreciation_schedule,
+        **_finance_kwargs(reopt_results, financial, defaults),
         metadata={
             "source_case": "ninhsim_60pct_solar_storage",
             "requested_target_fraction": float(
@@ -451,43 +373,7 @@ def build_dppa_case_1_pvwatts_inputs(
             strike["year_one_private_wire_strike_usd_per_kwh"]
         ),
         solar_resource_file=solar_resource_file,
-        analysis_years=int(financial.get("analysis_years") or defaults.analysis_years),
-        debt_fraction=defaults.debt_fraction,
-        owner_tax_rate_fraction=_value_or_default(
-            financial,
-            "owner_tax_rate_fraction",
-            defaults.owner_tax_rate_fraction,
-        ),
-        owner_discount_rate_fraction=_value_or_default(
-            financial,
-            "owner_discount_rate_fraction",
-            defaults.owner_discount_rate_fraction,
-        ),
-        offtaker_discount_rate_fraction=_value_or_default(
-            financial,
-            "offtaker_discount_rate_fraction",
-            defaults.offtaker_discount_rate_fraction,
-        ),
-        inflation_rate_fraction=defaults.inflation_rate_fraction,
-        debt_interest_rate_fraction=defaults.debt_interest_rate_fraction,
-        debt_tenor_years=defaults.debt_tenor_years,
-        ppa_escalation_rate_fraction=_value_or_default(
-            financial,
-            "elec_cost_escalation_rate_fraction",
-            defaults.elec_cost_escalation_rate_fraction,
-        ),
-        om_escalation_rate_fraction=_value_or_default(
-            financial,
-            "om_cost_escalation_rate_fraction",
-            defaults.om_cost_escalation_rate_fraction,
-        ),
-        installed_cost_usd=float(
-            reopt_results.get("Financial", {}).get(
-                "initial_capital_costs_after_incentives"
-            )
-            or reopt_results.get("Financial", {}).get("initial_capital_costs")
-            or 0.0
-        ),
+        **_finance_kwargs(reopt_results, financial, defaults),
         fixed_om_usd_per_year=fixed_om_usd_per_year,
         battery_can_grid_charge=bool(
             scenario.get("ElectricStorage", {}).get("can_grid_charge", False)

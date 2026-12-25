@@ -11,7 +11,12 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from .preprocess import apply_vietnam_defaults, load_vietnam_data, resolve_vietnam_regime
+from .preprocess import (
+    _deep_merge_dicts,
+    apply_vietnam_defaults,
+    load_vietnam_data,
+    resolve_vietnam_regime,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
 DEFAULT_ASSUMPTION_SET_DIR = REPO_ROOT / "scenarios" / "regime_engine" / "assumption_sets"
@@ -29,16 +34,6 @@ def _write_json(path: Path, payload: dict[str, Any]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return path
-
-
-def _deep_merge(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
-    merged = deepcopy(base)
-    for key, value in overrides.items():
-        if isinstance(value, dict) and isinstance(merged.get(key), dict):
-            merged[key] = _deep_merge(merged[key], value)
-        else:
-            merged[key] = deepcopy(value)
-    return merged
 
 
 def _slugify(value: str) -> str:
@@ -106,7 +101,7 @@ def materialize_regime_scenario(
     assumption_set = load_assumption_set(assumption_set_id)
 
     scenario = deepcopy(base_scenario)
-    scenario = _deep_merge(scenario, assumption_set["scenario_overrides"])
+    scenario = _deep_merge_dicts(scenario, assumption_set["scenario_overrides"])
     apply_vietnam_defaults(
         scenario,
         vn,

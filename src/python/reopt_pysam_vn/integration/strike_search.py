@@ -7,10 +7,6 @@ from dataclasses import replace
 from reopt_pysam_vn.pysam.single_owner import SingleOwnerInputs, run_single_owner_model
 
 
-def bounded_midpoint(lower: float, upper: float) -> float:
-    return (float(lower) + float(upper)) / 2.0
-
-
 def _candidate_strikes(
     min_strike_cents_per_kwh: float,
     max_strike_cents_per_kwh: float,

@@ -245,3 +245,15 @@ def test_run_single_owner_model_for_ninhsim_preserves_candidate_metadata():
         results["outputs"]["min_dscr"]
     )
     assert len(results["annual_cashflows"]) == inputs.analysis_years
+
+
+def test_generation_profile_rejects_a_truncated_series():
+    from reopt_pysam_vn.integration.bridge import _build_ninhsim_generation_profile_kw
+
+    results = {
+        "PV": {"electric_to_load_series_kw": [1.0] * 8760},
+        "Wind": {"electric_to_load_series_kw": [1.0] * 8759},
+        "ElectricStorage": {"storage_to_load_series_kw": [1.0] * 8760},
+    }
+    with pytest.raises(ValueError, match="length mismatch"):
+        _build_ninhsim_generation_profile_kw(results)

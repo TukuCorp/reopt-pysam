@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from reopt_pysam_vn.common.series import annual_energy_kwh, financial_value, pad_to_8760, sum_series
 from reopt_pysam_vn.integration.assumptions import DEFAULT_TARGET_DEVELOPER_IRR_FRACTION
-from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
 
 DEFAULT_REQUESTED_TARGET_FRACTION = 0.60
 DEFAULT_TARGET_STEP_DOWN = 0.025
@@ -441,7 +440,3 @@ def build_combined_decision_artifact(
             ],
         },
     }
-
-
-def build_default_vn_exchange_rate() -> float:
-    return float(load_vietnam_data().exchange_rate)
