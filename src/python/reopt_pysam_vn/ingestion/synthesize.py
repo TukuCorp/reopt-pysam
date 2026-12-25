@@ -89,6 +89,8 @@ def _call_simulated_load_api(
     import urllib.parse
     import urllib.request
 
+    from reopt_pysam_vn.reopt.preprocess import REOPT_API_BASE_URL
+
     params = urllib.parse.urlencode({
         "api_key": api_key,
         "latitude": latitude,
@@ -97,7 +99,7 @@ def _call_simulated_load_api(
         "annual_kwh": annual_kwh,
     })
 
-    url = f"https://developer.nrel.gov/api/reopt/stable/simulated_load/?{params}"
+    url = f"{REOPT_API_BASE_URL}/simulated_load/?{params}"
 
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
