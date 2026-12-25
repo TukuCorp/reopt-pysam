@@ -4,8 +4,6 @@ Generate the Phase 14 Ninhsim commercial candidate memo HTML report.
 
 from __future__ import annotations
 
-import argparse
-import json
 from pathlib import Path
 
 from reopt_pysam_vn.common.report_blocks import (
@@ -14,7 +12,7 @@ from reopt_pysam_vn.common.report_blocks import (
     render_list,
     render_tools_table,
 )
-from reopt_pysam_vn.common.reporting import phase_report_template, render_report
+from reopt_pysam_vn.common.reporting import render_report, report_main
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_JSON_IN = (
@@ -27,7 +25,6 @@ DEFAULT_JSON_IN = (
 DEFAULT_HTML_OUT = (
     REPO_ROOT / "reports" / "2026-04-02-ninhsim-commercial-candidate-memo.html"
 )
-DEFAULT_TEMPLATE = phase_report_template()
 REPORT_DATE = "2026-04-02"
 PROJECT_NAME = "Saigon18 REopt Integration"
 PHASE_NAME = "Ninhsim Commercial Candidate Memo"
@@ -222,41 +219,12 @@ J --> K[Publish synced HTML memo report]""",
     return render_report(sections, template=template)
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Generate the Phase 14 Ninhsim commercial candidate memo HTML report"
-    )
-    parser.add_argument(
-        "--input",
-        default=str(DEFAULT_JSON_IN),
-        help="Path to the Ninhsim commercial memo JSON artifact",
-    )
-    parser.add_argument(
-        "--html-out",
-        default=str(DEFAULT_HTML_OUT),
-        help="Output path for the HTML phase report",
-    )
-    parser.add_argument(
-        "--template",
-        default=str(DEFAULT_TEMPLATE),
-        help="Report template path",
-    )
-    return parser.parse_args()
-
-
-def main() -> None:
-    args = parse_args()
-    input_path = Path(args.input)
-    template_path = Path(args.template)
-    html_out = Path(args.html_out)
-
-    results = json.loads(input_path.read_text(encoding="utf-8"))
-    html = build_report_html(results, template_path)
-
-    html_out.parent.mkdir(parents=True, exist_ok=True)
-    html_out.write_text(html, encoding="utf-8")
-    print(f"Wrote Ninhsim Phase 14 HTML report: {html_out}")
-
-
 if __name__ == "__main__":
-    main()
+    report_main(
+        "Phase 14",
+        "commercial candidate memo",
+        "commercial memo",
+        DEFAULT_JSON_IN,
+        DEFAULT_HTML_OUT,
+        build_report_html,
+    )

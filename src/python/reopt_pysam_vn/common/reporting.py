@@ -14,6 +14,9 @@ filling their placeholders, and writing the result.
 
 from __future__ import annotations
 
+import argparse
+import json
+from collections.abc import Callable
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -113,3 +116,25 @@ def write_report(
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_report(sections, template=template), encoding="utf-8")
     return path
+
+
+def report_main(
+    label: str,
+    subject: str,
+    artifact: str,
+    default_input: Path,
+    default_output: Path,
+    build_html: Callable[[dict, Path], str],
+) -> None:
+    """Command line of an emitter that turns one JSON artifact into one HTML page."""
+    parser = argparse.ArgumentParser(description=f"Generate the {label} Ninhsim {subject} HTML report")
+    parser.add_argument("--input", default=str(default_input), help=f"Path to the Ninhsim {artifact} JSON artifact")
+    parser.add_argument("--html-out", default=str(default_output), help="Output path for the HTML phase report")
+    parser.add_argument("--template", default=str(phase_report_template()), help="Report template path")
+    args = parser.parse_args()
+
+    html = build_html(json.loads(Path(args.input).read_text(encoding="utf-8")), Path(args.template))
+    html_out = Path(args.html_out)
+    html_out.parent.mkdir(parents=True, exist_ok=True)
+    html_out.write_text(html, encoding="utf-8")
+    print(f"Wrote Ninhsim {label} HTML report: {html_out}")

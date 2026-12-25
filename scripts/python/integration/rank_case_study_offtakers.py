@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import re
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -23,6 +22,7 @@ from reopt_pysam_vn.common.report_blocks import (
     render_tools_table,
 )
 from reopt_pysam_vn.common.reporting import phase_report_template, render_report
+from reopt_pysam_vn.ingestion.loader import clean_numeric, sanitize_load_series
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 CASE_STUDIES_DIR = REPO_ROOT / "scenarios" / "case_studies"
@@ -93,85 +93,6 @@ CASE_DEFINITIONS = [
         "notes": "Highly peaky profile with very low sustained daytime demand.",
     },
 ]
-
-
-def slugify(text: str) -> str:
-    text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", "-", text)
-    return text.strip("-") or "phase-report"
-
-
-def clean_numeric(raw_value: object) -> float | None:
-    if raw_value is None:
-        return None
-
-    text = str(raw_value).replace("\ufeff", "").strip()
-    text = text.strip('"').strip()
-    text = text.replace(",", "")
-    if text in {"", "-", "NA", "N/A", "None", "null"}:
-        return None
-
-    return float(text)
-
-
-def interpolate_missing(values: list[float | None]) -> tuple[list[float], dict]:
-    filled = list(values)
-    interpolated_indices = []
-
-    for index, value in enumerate(filled):
-        if value is not None:
-            continue
-
-        left_index = index - 1
-        while left_index >= 0 and filled[left_index] is None:
-            left_index -= 1
-
-        right_index = index + 1
-        while right_index < len(filled) and filled[right_index] is None:
-            right_index += 1
-
-        left_value = filled[left_index] if left_index >= 0 else None
-        right_value = filled[right_index] if right_index < len(filled) else None
-
-        if left_value is None and right_value is None:
-            raise ValueError("Load series contains only missing values")
-        if left_value is None:
-            assert right_value is not None
-            filled[index] = float(right_value)
-        elif right_value is None:
-            assert left_value is not None
-            filled[index] = float(left_value)
-        else:
-            filled[index] = float(left_value + right_value) / 2.0
-
-        interpolated_indices.append(index)
-
-    return [float(value) for value in filled if value is not None], {
-        "missing_count": len(interpolated_indices),
-        "interpolated_indices": interpolated_indices,
-    }
-
-
-def sanitize_load_series(values: list[float | None]) -> tuple[list[float], dict]:
-    clipped_negative_count = 0
-    precleaned = []
-
-    for value in values:
-        if value is not None and value < 0:
-            precleaned.append(0.0)
-            clipped_negative_count += 1
-        else:
-            precleaned.append(value)
-
-    filled, issues = interpolate_missing(precleaned)
-    cleaned = []
-
-    for value in filled:
-        cleaned.append(float(max(value, 0.0)))
-
-    issues["clipped_negative_count"] = clipped_negative_count
-    issues["final_count"] = len(cleaned)
-    return cleaned, issues
 
 
 def read_csv_loads(path: Path) -> tuple[list[float], dict]:

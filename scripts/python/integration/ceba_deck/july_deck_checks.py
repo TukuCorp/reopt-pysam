@@ -51,57 +51,9 @@ from the ℹ️ method+directional verdict used for the un-solvable CEBA Cases.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from typing import Any
+from integration.ceba_deck.deck_checks import Check, _line, to_dict
 
 __all__ = ["CHECKS", "Check", "all_rows", "to_dict"]
-
-
-@dataclass
-class Check:
-    """One repo-testable claim pinned to a specific slide in the deck."""
-
-    id: str
-    slide: int
-    bucket: str
-    claim: str
-    deck_value: Any
-    deck_unit: str
-    deck_citation: str | None
-    repo_fn: str
-    repo_source_ref: str
-    assumptions: list[str] = field(default_factory=list)
-    repo_value: Any = None
-    delta_pct: float | None = None
-    verdict: str | None = None
-    takeaway: str | None = None
-    notes: dict[str, Any] = field(default_factory=dict)
-
-
-def _line(
-    cid: str,
-    slide: int,
-    bucket: str,
-    claim: str,
-    deck_value: Any,
-    deck_unit: str,
-    citation: str | None,
-    repo_fn: str,
-    repo_source_ref: str,
-    assumptions: list[str] | None = None,
-) -> Check:
-    return Check(
-        id=cid,
-        slide=slide,
-        bucket=bucket,
-        claim=claim,
-        deck_value=deck_value,
-        deck_unit=deck_unit,
-        deck_citation=citation,
-        repo_fn=repo_fn,
-        repo_source_ref=repo_source_ref,
-        assumptions=list(assumptions or []),
-    )
 
 
 # --------------------------------------------------------------------------
@@ -780,11 +732,6 @@ JULY_SWEEP_CHECKS: set[str] = {
     "J_B24_sweep_1200_buyer",
     "J_B25_sweep_zero_of_56",
 }
-
-
-def to_dict(obj: Any) -> dict:
-    """asdict wrapper."""
-    return asdict(obj)
 
 
 def all_rows() -> list[dict]:
