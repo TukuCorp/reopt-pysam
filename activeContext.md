@@ -78,7 +78,7 @@ Goal: check `export_rules` and `regimes` against the official texts before 18 Ja
 **For the owner, each moves numbers**
 - `coop/export-prices-2026-11`: the ceiling prices of Decision 2946. DPPA Case 1 uses the ceiling as its price, so it goes from 1,149.86 to 1,254.97 VND/kWh. Decide whether it should still use the ceiling at all.
 - `coop/sam-derate`: SAM's `derate` is a percentage, so the value 1 removed 1% of the energy from every `run_single_owner_model` run. On the April Case 3 solve the NPV goes from -$2.470 to -$2.436 million.
-- Panel wear: the code sets 0.5% a year where SAM ignores it, so these runs assume none. The July deck checks cite that line as proof of 0.5%.
+- Panel wear: the code sets 0.5% a year where SAM ignores it. Runs fed from a REopt solve already carry average wear, because REopt builds 0.5% a year into its output; other runs assume none. The July deck checks cite the ignored line as proof of 0.5%.
 - Surplus price: a newspaper reports 844.8 VND/kWh for 2025. The repo uses 671 in the data, `market_prices` and the settlement presets. Confirm it against the market operator's letter 205 first.
 
 ## Environment
