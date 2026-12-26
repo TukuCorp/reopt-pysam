@@ -7,8 +7,6 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy_financial as npf
-
 from reopt_pysam_vn.pysam.cashflow import build_annual_cashflow_table, trim_year_zero
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
@@ -222,17 +220,6 @@ def _annual_or_sum(value, fallback_series) -> float:
     return float(sum(float(v) for v in fallback_series))
 
 
-def _equity_irr_from_project_cashflows(
-    size_of_equity_usd: float, cashflows: list[float]
-) -> float | None:
-    if size_of_equity_usd <= 0.0:
-        return None
-    irr = npf.irr([-float(size_of_equity_usd)] + [float(v) for v in cashflows])
-    if irr is None:
-        return None
-    return _clean_number(irr)
-
-
 def run_pvwatts_battery_single_owner_model(
     inputs: PVWattsBatterySingleOwnerInputs,
 ) -> dict:
@@ -410,7 +397,8 @@ def run_pvwatts_battery_single_owner_model(
         - annual_export_kwh,
     )
     size_of_equity = float(financial_model.Outputs.size_of_equity)
-    equity_irr = _equity_irr_from_project_cashflows(size_of_equity, aftertax_cash)
+    # The owner holds all the equity. SAM's cf_project_return_aftertax_cash is still before income tax.
+    equity_irr = _percent_to_fraction(financial_model.Outputs.project_return_aftertax_irr)
 
     return {
         "model": "PySAM PVWatts Battery Single Owner",
