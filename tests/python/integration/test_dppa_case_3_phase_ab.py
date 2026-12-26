@@ -258,7 +258,7 @@ def test_market_series_returns_8760_elements_in_vnd_per_kwh():
     assert len(fmp) == 8760
     assert all(v >= 0 for v in cfmp)
     assert all(v >= 0 for v in fmp)
-    assert max(cfmp) < 10.0
+    assert 1_000.0 < max(cfmp) < 3_000.0
 
 
 def test_tou_series_returns_8760_elements_with_known_rates():

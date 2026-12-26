@@ -180,15 +180,20 @@ def load_saigon18_load_series(extracted: dict) -> list[float]:
 
 
 def load_saigon18_cfmp_series(extracted: dict) -> list[float]:
-    raw = extracted.get("cfmp_vnd_per_mwh", [])
-    converted = [float(v) / 1000.0 for v in raw]
-    return _pad_to_8760(converted)
+    # Despite the key's name, the source values are already VND/kWh.
+    return _pad_to_8760([float(v) for v in extracted.get("cfmp_vnd_per_mwh", [])])
 
 
 def load_saigon18_fmp_series(extracted: dict) -> list[float]:
-    raw = extracted.get("fmp_vnd_per_mwh", [])
-    converted = [float(v) / 1000.0 for v in raw]
-    return _pad_to_8760(converted)
+    # Despite the key's name, the source values are already VND/kWh.
+    return _pad_to_8760([float(v) for v in extracted.get("fmp_vnd_per_mwh", [])])
+
+
+def delivered_energy_series(reopt: dict) -> list[float]:
+    """Hourly energy that reaches the factory in a REopt solve: solar direct, plus the battery's output."""
+    pv = reopt.get("PV", {}).get("electric_to_load_series_kw") or [0.0]
+    battery = reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0]
+    return [a + b for a, b in zip(_pad_to_8760(pv), _pad_to_8760(battery))]
 
 
 def load_saigon18_tou_series(extracted: dict) -> list[float]:

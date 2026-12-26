@@ -85,9 +85,9 @@ def main():
     adder = DEFAULT_DPPA_ADDER_VND_PER_KWH
     kpp = DEFAULT_KPP_FACTOR
     matched_kwh = min(annual_load_kwh, annual_gen_kwh)
-    developer_rate_vnd = (
-        float(strike_vnd) + float(adder) + float(market_price_vnd) * float(kpp)
-    )
+    # The market pays the market price and the buyer tops it up to the strike;
+    # the grid charge and loss factor go to EVN.
+    developer_rate_vnd = float(strike_vnd)
     developer_rate_usd = developer_rate_vnd / EXCHANGE_RATE
 
     capital_cost_usd = float(
