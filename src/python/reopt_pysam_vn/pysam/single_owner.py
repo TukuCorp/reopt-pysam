@@ -9,6 +9,9 @@ from reopt_pysam_vn.pysam.cashflow import build_annual_cashflow_table, trim_year
 from reopt_pysam_vn.pysam.config import PySAMRuntimeConfig
 from reopt_pysam_vn.pysam.metrics import extract_single_owner_outputs
 
+# SAM reads this as a percentage, so every run sells 1% less energy than its profile holds.
+GENERATION_DERATE_PERCENT = 1.0
+
 
 @dataclass
 class SingleOwnerInputs:
@@ -197,18 +200,17 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
     financial_model = so.from_existing(system_model, runtime.system_config)
 
     system_model.Plant.system_capacity = float(inputs.system_capacity_kw)
-    system_model.Plant.derate = 1.0
-    system_model.Plant.energy_output_array = [
-        float(value) for value in inputs.generation_profile_kw
-    ]
-    system_model.Plant.spec_mode = 1
     system_model.Lifetime.analysis_period = int(inputs.analysis_years)
     system_model.Lifetime.system_use_lifetime_output = 0
     system_model.Lifetime.generic_degradation = [0.5]
 
     _configure_financial_model(financial_model, inputs)
 
-    system_model.execute()
+    # SAM's generation model would only pass our profile on, less this derate, and takes 80% of the run.
+    grid_model.SystemOutput.gen = [
+        float(value) * (1.0 - GENERATION_DERATE_PERCENT / 100.0)
+        for value in inputs.generation_profile_kw
+    ]
     grid_model.execute()
     utility_model.execute()
     financial_model.execute()
