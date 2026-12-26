@@ -66,9 +66,11 @@ def test_the_buyer_breaks_even_at_the_break_even_strike(extracted):
 
 def test_the_strike_search_returns_the_lowest_that_passes():
     find_strike = _script("analyze_saigon18_case_3_corrected").find_strike
-    assert find_strike(lambda strike: strike >= 2_345.6) == pytest.approx(2_345.6, abs=5.0)
+    # A kink, like the one income tax puts in the developer's NPV.
+    for margin in (lambda s: s - 2_345.6, lambda s: (s - 2_345.6) * (1.0 if s < 2_345.6 else 0.2)):
+        assert 2_345.6 <= find_strike(margin) <= 2_346.6
     with pytest.raises(ValueError, match="fails even at"):
-        find_strike(lambda strike: False)
+        find_strike(lambda strike: -1.0)
 
 
 @pytest.fixture(scope="module")
@@ -91,22 +93,51 @@ def test_old_values_are_quoted_from_the_published_report(report_data):
 def test_the_headline_follows_the_numbers(report_data):
     report = _script("generate_saigon18_case_3_corrected_report")
 
-    def with_buyer_limit(name: str, limit: float, today: float) -> str:
+    def with_buyer_limit(limit: float, today: float) -> tuple[str, str]:
         changed = json.loads(json.dumps(report_data))
-        case = changed["cases"][name]
+        for case in changed["cases"].values():
+            case["buyer"]["break_even_strike_vnd"] = 0.0
+            case["buyer_sensitivities"][report.TODAY]["break_even_strike_vnd"] = 0.0
+        case = changed["cases"]["corrected"]
         case["buyer"]["break_even_strike_vnd"] = limit
         case["buyer_sensitivities"][report.TODAY]["break_even_strike_vnd"] = today
-        return report.headline(changed)
+        return report.verdict(case), report.headline(changed)
 
-    case = report_data["cases"]["corrected"]
-    _, simple, everything, _ = report.limits(case)
-    assert "only for \"April's size limits\"" in with_buyer_limit("corrected", everything + 1, 0.0)
-    assert "one does for \"April's size limits\"" in with_buyer_limit("corrected", simple + 1, 0.0)
-    assert "only \"April's size limits\" still works" in with_buyer_limit("corrected", 0.0, simple + 1)
-    for name, plant in report_data["cases"].items():
-        buyer, simple, everything, _ = report.limits(plant)
-        expected = "Yes" if buyer >= max(simple, everything) else "Only on April's simpler costs" if buyer >= simple else "No"
-        assert report.verdict(plant) == expected, name
+    _, base, workbook = report.limits(report_data["cases"]["corrected"])
+    assert base < workbook
+    assert with_buyer_limit(base - 1, 0.0)[0] == "No"
+    assert "No plant has a strike" in with_buyer_limit(base - 1, 0.0)[1]
+    assert with_buyer_limit(base + 1, 0.0)[0] == "Only in the base case"
+    verdict, lead = with_buyer_limit(workbook + 1, 0.0)
+    assert verdict == "Yes" and "only for \"April's size limits\"" in lead and "no plant works on either basis" in lead
+    assert "only \"April's size limits\" can still work" in with_buyer_limit(0.0, base + 1)[1]
+
+
+def test_debt_is_cut_until_the_lender_test_passes(monkeypatch):
+    analyze = _script("analyze_saigon18_case_3_corrected")
+    sun = [3_000.0 if 8 <= hour % 24 < 16 else 0.0 for hour in range(8760)]
+    full = analyze.screen_developer(4_800.0, 1_650.0, sun, 1_300.0)
+    assert full["min_dscr"] < analyze.TARGET_DSCR
+    runs = []
+    screen = analyze.screen_developer
+    monkeypatch.setattr(analyze, "screen_developer", lambda *args, **changes: runs.append(screen(*args, **changes)) or runs[-1])
+    npv = analyze.npv_with_safe_debt(4_800.0, 1_650.0, sun, 1_300.0)
+    assert runs[-1]["min_dscr"] == pytest.approx(analyze.TARGET_DSCR, abs=1e-3)
+    assert npv == runs[-1]["npv_usd"] < full["npv_usd"]
+
+
+def test_each_workbook_change_moves_the_developer_the_right_way():
+    analyze = _script("analyze_saigon18_case_3_corrected")
+    sun = [3_000.0 if 8 <= hour % 24 < 16 else 0.0 for hour in range(8760)]
+    base = analyze.screen_developer(4_800.0, 0.0, sun, 1_600.0)["npv_usd"]
+    moves = {name: analyze.screen_developer(4_800.0, 0.0, sun, 1_600.0, **extra)["npv_usd"] - base for name, extra in analyze.WORKBOOK_EXTRAS.items()}
+    assert min(abs(move) for move in moves.values()) > 1_000.0, moves
+    assert sum(len(extra) for extra in analyze.WORKBOOK_EXTRAS.values()) == len(analyze.WORKBOOK_BASIS) == 11
+    assert {name for name, move in moves.items() if move > 0} == {
+        "strike grows 5% a year, not 4%",
+        "tax holiday, then lower rates to year 15",
+        "return target 10% a year, not 8% above inflation",
+    }
 
 
 def test_panel_wear_is_counted_once(report_data, scenario):

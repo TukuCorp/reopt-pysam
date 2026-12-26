@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy_financial as npf
@@ -42,21 +43,26 @@ PV_USD_PER_KW = 750.0
 PANEL_WEAR = 0.0055  # a year, workbook
 STRIKE_DISCOUNT = 0.05
 TARGET_DSCR = 1.3  # the workbook's lender test
-RESERVE_YEARS = range(7, 11)  # the workbook sets the battery replacement aside in four equal parts
-# The workbook's other costs and tax rules, which the April case left out.
+MAX_DEBT = 0.70
+RESERVE_SHARES = {8: 0.3, 9: 0.3, 10: 0.3, 11: 0.1}  # Financial rows 99 and 100: money set aside for replacements
+VOLUME_LOSS_K = 1.02  # the workbook settles on output / (k x Kpp)
+# Where the workbook's developer model differs from the base case. Cells are on its Assumption sheet.
 WORKBOOK_TAX = (0.0,) * 4 + (0.05,) * 9 + (0.10,) * 2 + (0.20,) * 5  # Financial row 131
 WORKBOOK_EXTRAS = {
-    "150 USD/kWp of site and other costs (workbook)": {"other_capex_usd_per_kw": 150.0},  # K43 and land
-    "4 USD/kWp a year of other running costs, 99% availability (workbook)": {
-        "other_om_usd_per_kw": 4.0,  # K31 and K32
-        "availability": 0.99,  # K22
-    },
-    "tax holiday, then lower rates to year 15 (workbook)": {"tax_by_year": WORKBOOK_TAX},
-    "depreciation over 20 years, not 15 (workbook)": {"depreciation": "vn_sl_20yr"},  # K44
-    "exchange rate 26,000 VND per USD (workbook)": {"exchange_rate": 26_000.0},
+    "150 USD/kWp of site and other costs": {"other_capex_usd_per_kw": 150.0},  # K40 and K43
+    "4 USD/kWp a year of other running costs": {"other_om_usd_per_kw": 4.0},  # K31 and K32
+    "10% of the solar cost set aside for replacements": {"pv_replacement_fraction": 0.10},  # K47
+    "2% of output curtailed": {"curtailment": 0.02},  # Q42
+    "paid only for output left after grid losses": {"loss_divisor": VOLUME_LOSS_K * DEFAULT_KPP_FACTOR},  # Q46 and Q47
+    "panels lose 2% in the second year": {"panel_wear": (0.0, *(0.02 + 0.0055 * year for year in range(19)))},  # Loss, column E
+    "strike grows 5% a year, not 4%": {"strike_growth": 0.05},  # Q25
+    "tax holiday, then lower rates to year 15": {"tax_by_year": WORKBOOK_TAX},
+    "depreciation over 20 years, not 15": {"depreciation": "vn_sl_20yr"},  # K44
+    "exchange rate 26,000 VND per USD": {"exchange_rate": 26_000.0},
+    "return target 10% a year, not 8% above inflation": {"target_return": 0.10},  # K69
 }
-ALL_WORKBOOK = "all five workbook items together"
-VOLUME_LOSS_K = 1.02  # the workbook settles on output / (k x Kpp)
+WORKBOOK_BASIS = {key: value for extra in WORKBOOK_EXTRAS.values() for key, value in extra.items()}
+ALL_WORKBOOK = "all eleven together: the workbook's basis"
 TARIFF_VOLTAGE = "high_voltage_above_35kv_below_220kv"  # the case's 3,266 / 1,811 / 1,146 VND/kWh are this class
 
 # What the published report says, word for word where it is text.
@@ -104,16 +110,25 @@ def screen_developer(
     exchange_rate: float = EXCHANGE_RATE,
     replacement_usd_per_kwh: float = BESS_REPLACEMENT_USD_PER_KWH,
     other_capex_usd_per_kw: float = 0.0,
-    panel_wear: float = PANEL_WEAR,
+    panel_wear: float | tuple[float, ...] = PANEL_WEAR,
     other_om_usd_per_kw: float = 0.0,
-    availability: float = 1.0,
     tax_by_year: tuple[float, ...] = (),
     depreciation: str = "vn_sl_15yr",
+    pv_replacement_fraction: float = 0.0,
+    curtailment: float = 0.0,
+    loss_divisor: float = 1.0,
+    strike_growth: float = 0.04,
+    target_return: float | None = None,
+    debt_fraction: float = MAX_DEBT,
 ) -> dict:
-    """The developer's returns when the strike is its only income."""
+    """The developer's returns when the strike is its only income.
+
+    ``target_return`` is a yearly rate before inflation; without it the NPV uses 8% above 4% inflation.
+    """
     capex = pv_kw * (PV_USD_PER_KW + other_capex_usd_per_kw) + bess_kwh * BESS_USD_PER_KWH
-    replacement = bess_kwh * replacement_usd_per_kwh
-    delivered = [kwh * availability for kwh in delivered]
+    replacement = bess_kwh * replacement_usd_per_kwh + pv_kw * PV_USD_PER_KW * pv_replacement_fraction
+    paid_share = (1.0 - curtailment) / loss_divisor
+    delivered = [kwh * paid_share for kwh in delivered]
     result = run_single_owner_model(
         build_single_owner_inputs(
             system_capacity_kw=pv_kw,
@@ -123,7 +138,7 @@ def screen_developer(
             fixed_om_usd_per_year=pv_kw * (PV_OM_USD_PER_KW + other_om_usd_per_kw) + bess_kwh * BESS_OM_USD_PER_KWH + capex * INSURANCE_FRACTION,
             ppa_price_input_usd_per_kwh=strike / exchange_rate,
             analysis_years=20,
-            debt_fraction=0.70,
+            debt_fraction=debt_fraction,
             owner_tax_rate_fraction=0.20,
             owner_tax_rate_by_year=tax_by_year,
             depreciation_schedule=depreciation,
@@ -131,33 +146,53 @@ def screen_developer(
             inflation_rate_fraction=0.04,
             debt_interest_rate_fraction=0.085,
             debt_tenor_years=10,
-            ppa_escalation_rate_fraction=0.04,
+            ppa_escalation_rate_fraction=strike_growth,
             om_escalation_rate_fraction=0.0,  # costs grow with the 4% inflation above, as in the workbook
             panel_wear_fraction_per_year=panel_wear,
             zero_reference_plant_defaults=True,  # insurance is counted above; the rest suits a 100 MW plant
-            one_off_costs_usd_by_year={year: replacement / len(RESERVE_YEARS) for year in RESERVE_YEARS} if replacement else {},
+            one_off_costs_usd_by_year={year: replacement * share for year, share in RESERVE_SHARES.items()} if replacement else {},
         )
     )
     cash = result["equity_aftertax_return_usd"]
     out = result["outputs"]
     return {
         "capex_usd": capex,
-        "battery_replacement_usd": replacement,
-        "npv_usd": out["project_return_aftertax_npv_usd"],
-        "npv_at_10pct_usd": float(npf.npv(0.10, cash)),
+        "replacement_usd": replacement,
+        "npv_usd": out["project_return_aftertax_npv_usd"] if target_return is None else float(npf.npv(target_return, cash)),
         "irr_fraction": out["project_return_aftertax_irr_fraction"],
         "min_dscr": out["min_dscr"],
         "first_year_revenue_usd": sum(delivered) * strike / exchange_rate,
     }
 
 
-def find_strike(passes, low: float = 1_000.0, high: float = 6_000.0) -> float:
-    """The lowest strike, to 5 VND/kWh, at which ``passes(strike)`` is true."""
-    if not passes(high):
+def npv_with_safe_debt(pv_kw: float, bess_kwh: float, delivered: list[float], strike: float, **changes) -> float:
+    """The developer's NPV with 70% debt, or less where the lender's test needs it, as the workbook sizes it."""
+    full = screen_developer(pv_kw, bess_kwh, delivered, strike, **changes)
+    cover = full["min_dscr"] or 0.0
+    if cover >= TARGET_DSCR:
+        return full["npv_usd"]
+    # Debt cover is cash before debt over the payment, so it rises as the debt falls.
+    safe = MAX_DEBT * max(cover, 0.0) / TARGET_DSCR
+    return screen_developer(pv_kw, bess_kwh, delivered, strike, debt_fraction=safe, **changes)["npv_usd"]
+
+
+def find_strike(margin, low: float = 1_000.0, high: float = 6_000.0) -> float:
+    """The lowest strike, to 1 VND/kWh, at which ``margin(strike)`` is not negative. ``margin`` must rise with the strike."""
+    at_low, at_high = margin(low), margin(high)
+    if at_high < 0.0:
         raise ValueError(f"fails even at {high} VND/kWh")
-    while high - low > 5.0:
-        middle = (low + high) / 2.0
-        low, high = (low, middle) if passes(middle) else (middle, high)
+    if at_low >= 0.0:
+        return low
+    while high - low > 1.0:
+        # Margins are close to straight lines, so aim at where the line crosses zero and try both sides.
+        guess = low + (high - low) * at_low / (at_low - at_high)
+        for strike in (guess - 0.45, guess + 0.45):
+            if low < strike < high:
+                value = margin(strike)
+                if value < 0.0:
+                    low, at_low = strike, value
+                else:
+                    high, at_high = strike, value
     return high
 
 
@@ -199,13 +234,10 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
         return screen_developer(pv_kw, bess_kwh, delivered, at_strike, **changes)
 
     def needed(**changes) -> float:
-        return find_strike(lambda s: developer(s, **changes)["npv_usd"] >= 0.0)
+        return find_strike(lambda s: npv_with_safe_debt(pv_kw, bess_kwh, delivered, s, **changes))
 
     def changed(**changes) -> dict:
         return {**developer(strike, **changes), "strike_needed_vnd": needed(**changes)}
-
-    def pays_debt(at_strike: float, ratio: float) -> bool:
-        return (developer(at_strike)["min_dscr"] or 0.0) >= ratio
 
     return {
         "sizes": sizes,
@@ -220,12 +252,12 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
             "no panel wear (April case)": changed(panel_wear=0.0),
             "battery replacement at 175 USD/kWh (April case)": changed(replacement_usd_per_kwh=175.0),
             **{name: changed(**extra) for name, extra in WORKBOOK_EXTRAS.items()},
-            ALL_WORKBOOK: changed(**{k: v for extra in WORKBOOK_EXTRAS.values() for k, v in extra.items()}),
+            ALL_WORKBOOK: changed(**WORKBOOK_BASIS),
         },
         "developer_strike_needed_vnd": {
-            "positive_npv": needed(),
-            "debt_paid": find_strike(lambda s: pays_debt(s, 1.0)),
-            "lender_target": find_strike(lambda s: pays_debt(s, TARGET_DSCR)),
+            "developer_and_lender": needed(),
+            "developer_with_full_debt": find_strike(lambda s: developer(s)["npv_usd"]),
+            "debt_paid": find_strike(lambda s: (developer(s)["min_dscr"] or 0.0) - 1.0),
         },
     }
 
@@ -249,9 +281,18 @@ def main() -> None:
         "target_dscr": TARGET_DSCR,
         "cases": {},
     }
-    for name, suffix in (("corrected", ""), ("no-minimum", "_no-minimum"), ("workbook-solar", "_no-minimum_workbook-solar")):
-        path = args.result_dir / f"{SCENARIO.stem}{suffix}_results.json"
-        summary["cases"][name] = analyze_case(json.loads(path.read_text(encoding="utf-8")), extracted, strike)
+    solves = {"corrected": "", "no-minimum": "_no-minimum", "workbook-solar": "_no-minimum_workbook-solar"}
+    with ProcessPoolExecutor(max_workers=len(solves)) as pool:
+        running = {
+            name: pool.submit(
+                analyze_case,
+                json.loads((args.result_dir / f"{SCENARIO.stem}{suffix}_results.json").read_text(encoding="utf-8")),
+                extracted,
+                strike,
+            )
+            for name, suffix in solves.items()
+        }
+        summary["cases"] = {name: job.result() for name, job in running.items()}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"Written: {args.out}")
