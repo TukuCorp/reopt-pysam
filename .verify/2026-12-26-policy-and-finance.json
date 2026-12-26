@@ -1,0 +1,45 @@
+{
+  "task": "policy check and faster finance runs",
+  "claims": [
+    {
+      "id": "same-results",
+      "claim": "a finance run gives exactly what SAM's full chain gives",
+      "run": "python -m pytest -q -p no:cacheprovider tests/python/pysam/test_single_owner_full_chain.py",
+      "expect_output": "2 passed"
+    },
+    {
+      "id": "faster",
+      "claim": "a finance run takes less than half the time",
+      "run": "PYTHONPATH=src/python python .verify/checks/finance_run_speed.py",
+      "expect_output": "^faster: yes"
+    },
+    {
+      "id": "related-tests",
+      "claim": "the finance and Case 2 and 3 tests still pass",
+      "run": "python -m pytest -q -p no:cacheprovider -m 'not golden_machine and not requires_artifacts and not network and not requires_pysam_resource and not requires_nrel_key and not requires_julia' tests/python/pysam",
+      "expect_output": "\\d+ passed"
+    },
+    {
+      "id": "review-dates",
+      "claim": "no policy review is overdue",
+      "run": "python scripts/python/reopt/check_review_dates.py --strict"
+    },
+    {
+      "id": "no-data-change",
+      "claim": "the branch changes no data, golden or Julia file",
+      "run": "test -z \"$(git diff --name-only origin/main...HEAD -- data legacy tests/baselines tests/fixtures examples)\""
+    },
+    {
+      "id": "lint-and-types",
+      "claim": "ruff and mypy pass as in CI",
+      "run": "python -m ruff check src scripts tests && python -m mypy src/python/reopt_pysam_vn/analysis src/python/reopt_pysam_vn/webapp",
+      "expect_output": "no issues found"
+    },
+    {
+      "id": "ci-green",
+      "claim": "the portable suite passes in CI on both Python versions for this exact commit",
+      "run": "gh run list --commit $(git rev-parse HEAD) --json conclusion --jq '.[].conclusion'",
+      "expect_output": "^success"
+    }
+  ]
+}

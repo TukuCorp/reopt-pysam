@@ -139,7 +139,7 @@ def test_build_dppa_case_1_pvwatts_inputs_maps_private_wire_strike_and_zero_grid
     assert inputs.case_metadata["contract_type"] == "private_wire"
     assert inputs.case_metadata[
         "year_one_private_wire_strike_vnd_per_kwh"
-    ] == pytest.approx(1149.86)
+    ] == pytest.approx(1254.97)
     assert inputs.battery_power_kw == pytest.approx(2_500.0)
     assert inputs.battery_capacity_kwh == pytest.approx(5_000.0)
     assert inputs.battery_can_grid_charge is False
