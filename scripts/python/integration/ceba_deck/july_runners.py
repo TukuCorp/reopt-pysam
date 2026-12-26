@@ -501,21 +501,24 @@ def _metric_for_check(check_id: str) -> tuple[str | None, str | None]:
 # B-bucket — Case 5/6 buyer-vs-BAU horizons (PHASE-03 — calibrated family)
 # --------------------------------------------------------------------------
 def _calibrated_buyer_vs_bau(check, horizon: str) -> dict:
-    """Buyer cost against the EVN bill at the deck's disclosed terms, as a fraction of the bill."""
+    """Buyer saving against the EVN bill at the deck's disclosed terms, as a fraction of the bill.
+
+    Same sign as the deck: slide 23 calls -8.7% "the buyer pays ~9% MORE than BAU".
+    """
     from integration.ceba_deck import sweep_56
 
-    load_kw = sweep_56._load_factory_load_8760(emivest=False)
+    load_kw = sweep_56._load_factory_load_8760(emivest=True)
     fmp = sweep_56.FMP_DECK_ANCHOR
     volume = sweep_56.SOLAR_CAPACITY_FRACTION_OF_FACTORY_LOAD
     bau = sweep_56._bau_bill_8760(load_kw, fmp)
-    buyer = sweep_56._buyer_bill_8760(load_kw, load_kw, fmp, 2_000.0, volume)
+    buyer = sweep_56._buyer_bill_8760(load_kw, sweep_56.SOLAR_SHAPE, fmp, 2_000.0, volume)
     key = {"year1": "y1_vnd", "10yr": "y10_cum_vnd", "lifetime": "lifetime_cum_vnd"}[horizon]
     return {
-        "value": buyer[key] / bau[key] - 1.0,
+        "value": 1.0 - buyer[key] / bau[key],
         "extra": {
             "note": (
                 f"Buyer-vs-BAU ({horizon}) from the hourly settlement at 2,000 VND/kWh and "
-                f"{volume:.0%} volume. Strike and EVN both escalate 4%/yr, so every horizon "
+                f"{volume:.0%} volume, solar output, no battery shifting. Strike and EVN both escalate 4%/yr, so every horizon "
                 "gives the same fraction."
             ),
             "deck_value": check.deck_value,
@@ -580,7 +583,7 @@ def run_J_B21_sweep_offer_buyer(check) -> dict:
         return {"skipped": True, "reason": "row 1 (2,000 VND @ 100%) not in sweep"}
     g = row["gate"]
     return {
-        "value": g["buyer_lifetime_delta_frac"],
+        "value": -g["buyer_lifetime_delta_frac"],  # the deck shows savings as positive
         "extra": {
             "note": "PHASE-04 sweep row 1 (~2,000 VND, 100% vol) — buyer gate",
             "buyer_pass": g["buyer_pass"],
@@ -643,7 +646,7 @@ def run_J_B24_sweep_1200_buyer(check) -> dict:
         return {"skipped": True, "reason": "row 4 (1,200 VND @ 100%) not in sweep"}
     g = row["gate"]
     return {
-        "value": g["buyer_lifetime_delta_frac"],
+        "value": -g["buyer_lifetime_delta_frac"],  # the deck shows savings as positive
         "extra": {
             "note": "PHASE-04 sweep row 4 (~1,200 VND, 100% vol) — buyer gate",
             "buyer_pass": g["buyer_pass"],
