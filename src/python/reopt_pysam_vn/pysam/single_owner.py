@@ -47,6 +47,8 @@ class SingleOwnerInputs:
     zero_reference_plant_defaults: bool = False
     # Nominal, tax-deductible costs in single years, such as a battery swap: {year: USD}.
     one_off_costs_usd_by_year: dict[int, float] = field(default_factory=dict)
+    # Energy lost each year to panel wear. SAM ignores Lifetime.generic_degradation in this setup.
+    panel_wear_fraction_per_year: float = 0.0
     metadata: dict = field(default_factory=dict)
 
 
@@ -223,6 +225,7 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
         float(value) * (1.0 - GENERATION_DERATE_PERCENT / 100.0)
         for value in inputs.generation_profile_kw
     ]
+    financial_model.SystemOutput.degradation = [float(inputs.panel_wear_fraction_per_year) * 100.0]
     grid_model.execute()
     utility_model.execute()
     financial_model.execute()

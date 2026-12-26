@@ -60,3 +60,12 @@ def test_first_year_revenue_pays_for_all_the_energy():
     )
     revenue = single_owner.run_single_owner_model(inputs)["annual_cashflows"][0]["total_revenue_usd"]
     assert revenue == pytest.approx(sum(PROFILE) * 0.07, rel=1e-6)
+
+
+def test_panel_wear_lowers_later_sales():
+    inputs = single_owner.build_single_owner_inputs(
+        system_capacity_kw=4800.0, ppa_escalation_rate_fraction=0.0, panel_wear_fraction_per_year=0.0055
+    )
+    years = [row["total_revenue_usd"] for row in single_owner.run_single_owner_model(inputs)["annual_cashflows"]]
+    assert years[1] / years[0] == pytest.approx(1 - 0.0055, rel=1e-6)
+    assert years[19] / years[0] == pytest.approx((1 - 0.0055) ** 19, rel=1e-6)
