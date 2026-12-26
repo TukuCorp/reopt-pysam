@@ -300,7 +300,7 @@ def main():
     <div class="card"><div class="eyebrow">Scenario D Year-1 DPPA Revenue</div><div class="big">{fmt_money(settlement_d["total_settlement_usd"])}</div><div class="sub">Private-wire: 1,100 VND/kWh × {settlement_d["total_q_mwh"]:,.0f} MWh delivery</div></div>
   </div>
   <div class="callout" style="margin-top:14px;">
-    <strong>Phase 4 change:</strong> Scenario D now uses the confirmed private-wire contract type. Settlement formula changed from CfD differential (max(0, strike − FMP) × kWh) to direct revenue (strike × kWh). Strike lowered from 1,800 to 1,100 VND/kWh to comply with the south private-wire ceiling (1,149.86 VND/kWh). Combined EBITDA = REopt base + DPPA revenue; in private-wire, the settlement represents the developer's contracted receipt, a portion of which is already embedded in the REopt avoided-cost base.
+    <strong>Phase 4 change:</strong> Scenario D now uses the confirmed private-wire contract type. Settlement formula changed from CfD differential (max(0, strike − FMP) × kWh) to direct revenue (strike × kWh). Strike lowered from 1,800 to 1,100 VND/kWh. Since Decree 243/2026 a private-wire price is negotiated freely; the ceiling limits only surplus sold to EVN. Combined EBITDA = REopt base + DPPA revenue; in private-wire, the settlement represents the developer's contracted receipt, a portion of which is already embedded in the REopt avoided-cost base.
   </div>
 
   <h2>Decree 57 Compliance</h2>
@@ -309,7 +309,7 @@ def main():
     <div class="card"><div class="eyebrow">Scenario C export fraction</div><div class="big">{summary_c["export_fraction"] * 100:.2f}%</div><div class="sub">Still below the cap after optimized sizing</div></div>
   </div>
   <div class="callout" style="margin-top:14px;">
-    Scenario D is now modeled as <strong>private-wire</strong> at 1,100 VND/kWh — confirmed by the site owner. The prior grid-connected assumption at 1,800 VND/kWh exceeded the documented south private-wire ceiling (1,149.86 VND/kWh) and has been corrected in Phase 4.
+    Scenario D is now modeled as <strong>private-wire</strong> at 1,100 VND/kWh — confirmed by the site owner. It replaces the earlier grid-connected assumption at 1,800 VND/kWh. Since Decree 243/2026 a private-wire price is negotiated freely; the ceiling limits only surplus sold to EVN.
   </div>
 
   <h2>Where REopt Differs From Excel</h2>
@@ -324,7 +324,7 @@ def main():
   <h2>Findings And Recommendations</h2>
   <div class="checklist">
     <div class="check"><strong>1.</strong> The original equity-IRR validation holds up: Scenario A still lands at 19.8% versus the workbook's 19.4%.</div>
-    <div class="check"><strong>2.</strong> Phase 4 corrects Scenario D from grid-connected (illegal 1,800 VND/kWh strike) to private-wire at 1,100 VND/kWh. Settlement formula is now strike × matched delivery — no FMP exposure — lifting year-1 DPPA revenue from $1.1M to {fmt_money(settlement_d["total_settlement_usd"])}.</div>
+    <div class="check"><strong>2.</strong> Phase 4 corrects Scenario D from grid-connected at 1,800 VND/kWh to private-wire at 1,100 VND/kWh. Settlement formula is now strike × matched delivery — no FMP exposure — lifting year-1 DPPA revenue from $1.1M to {fmt_money(settlement_d["total_settlement_usd"])}.</div>
     <div class="check"><strong>3.</strong> Combined project + DPPA NPV reaches {fmt_money(summary_d["npv_usd"])} and equity IRR {fmt_pct(summary_d["equity_irr"])} under private-wire. Note: the settlement is additive to the REopt base for framework consistency; in practice, private-wire revenue partially overlaps with avoided-cost savings already captured by REopt.</div>
     <div class="check"><strong>4.</strong> Scenario C still shows that pure REopt cost optimization prefers more PV and no battery, so the fixed battery design needs a non-energy rationale if it is to be retained.</div>
     <div class="check"><strong>5.</strong> Site coordinates updated to Ninh Sim, Khanh Hoa proxy (12.48°N, 109.09°E). All four scenario JSONs updated. Actual site coords to be confirmed with survey team.</div>
@@ -333,7 +333,7 @@ def main():
   <h2>Outstanding Items</h2>
   <div class="checklist">
     <div class="check">[~] Site: Ninh Sim, Khanh Hoa confirmed. Proxy coords 12.48°N, 109.09°E applied — confirm actuals with survey team for precise NREL API solar data.</div>
-    <div class="check">[x] DPPA legal structure: private-wire confirmed. Strike set to 1,100 VND/kWh (below south ceiling 1,149.86 VND/kWh). Actual negotiated strike TBD.</div>
+    <div class="check">[x] DPPA legal structure: private-wire confirmed. Strike set to 1,100 VND/kWh. Actual negotiated strike TBD.</div>
     <div class="check">[x] Phase 5: Decree 146/2025 two-part tariff sensitivity — at pilot rate 60 kVND/kW-month, demand savings add $32K–$98K/yr to base energy savings.</div>
     <div class="check">[x] Phase 5: BESS dispatch Option B comparison — REopt free optimisation outperforms Excel fixed-window by +88.8% in annual dispatch value ($1.92M vs $1.02M target).</div>
     <div class="check">[ ] Phase 5: Full Layer 4 Julia integration test run (separate from Python suite).</div>

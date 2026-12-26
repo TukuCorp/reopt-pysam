@@ -1,0 +1,23 @@
+{
+  "task": "say private-wire prices are negotiated freely on the Saigon18 pages",
+  "claims": [
+    {
+      "id": "text",
+      "claim": "The Saigon18 report script and the cross-project dashboard no longer say a private-wire price is capped",
+      "run": "python -m pytest -q --no-cov tests/python/integration/test_private_wire_price_text.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "2 failed"
+    },
+    {
+      "id": "dashboard-tests",
+      "claim": "The other dashboard and script tests still pass",
+      "run": "python -m pytest -q --no-cov tests/python/integration -k 'dashboard or script_output'",
+      "expect_output": "passed"
+    },
+    {
+      "id": "lint",
+      "claim": "ruff passes on the paths CI checks",
+      "run": "python -m ruff check src scripts tests"
+    }
+  ]
+}
