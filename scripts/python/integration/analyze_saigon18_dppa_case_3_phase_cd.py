@@ -115,7 +115,10 @@ def compute_buyer_settlement(
     evn_total = sum(kw * rate for kw, rate in zip(load, load_saigon18_tou_series(extracted)))
     delivered = delivered_energy_series(reopt)
     matched = [min(kw, kwh) for kw, kwh in zip(load, delivered)]
-    market_price = sum(p * q for p, q in zip(cfmp, matched)) / sum(matched) if sum(matched) else 0.0
+    fmp = load_saigon18_fmp_series(extracted)
+
+    def matched_average(prices: list[float]) -> float:
+        return sum(p * q for p, q in zip(prices, matched)) / sum(matched) if sum(matched) else 0.0
 
     return {
         "tariff_branch": tariff_branch,
@@ -124,8 +127,9 @@ def compute_buyer_settlement(
         "matched_quantity_kwh": round(year["matched_mwh"] * 1000.0, 2),
         "shortfall_quantity_kwh": round(year["shortfall_mwh"] * 1000.0, 2),
         "excess_quantity_kwh": round(year["excess_mwh"] * 1000.0, 2),
-        # CFMP averaged over the matched energy, not over all hours.
-        "market_reference_price_vnd_per_kwh": round(market_price, 6),
+        # Averages over the matched energy, not over all hours: CFMP prices the energy, FMP the contract.
+        "market_reference_price_vnd_per_kwh": round(matched_average(cfmp), 6),
+        "contract_reference_price_vnd_per_kwh": round(matched_average(fmp), 6),
         "strike_price_vnd_per_kwh": round(strike_vnd_per_kwh, 6),
         "dppa_adder_vnd_per_kwh": DEFAULT_DPPA_ADDER_VND_PER_KWH,
         "kpp_factor": DEFAULT_KPP_FACTOR,

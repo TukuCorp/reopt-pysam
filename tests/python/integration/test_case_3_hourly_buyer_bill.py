@@ -48,6 +48,12 @@ def test_each_hour_replaces_that_hours_evn_price(phase_cd):
         for d in range(365)
     )
     assert bill["buyer_savings_vs_evn_vnd"] == pytest.approx(saving, abs=1.0)
+    # Each payment follows from the price printed next to it.
+    matched = bill["matched_quantity_kwh"]
+    contract = matched * (STRIKE - bill["contract_reference_price_vnd_per_kwh"])
+    assert bill["cfd_payment_vnd"] == pytest.approx(contract, rel=1e-6)
+    energy = matched * bill["market_reference_price_vnd_per_kwh"] * dppa_case_3.DEFAULT_KPP_FACTOR
+    assert bill["evn_matched_payment_vnd"] == pytest.approx(energy, rel=1e-6)
 
 
 def test_hours_when_the_buyer_gets_money_back_are_counted(phase_cd):
