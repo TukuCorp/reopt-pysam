@@ -163,7 +163,7 @@ def test_private_wire_strike_basis_uses_bess_ceiling_only_when_thresholds_are_me
 
     assert strike["qualifies_for_bess_private_wire_ceiling"] is True
     assert math.isclose(strike["battery_duration_hours"], 2.0, abs_tol=1e-9)
-    assert strike["year_one_private_wire_strike_vnd_per_kwh"] == 1149.86
+    assert strike["year_one_private_wire_strike_vnd_per_kwh"] == 1254.97
     assert strike["battery_power_fraction_of_pv"] >= 0.10
     assert strike["stored_output_fraction_of_delivered_energy"] >= 0.05
 
@@ -181,7 +181,7 @@ def test_dppa_case_1_reopt_summary_tracks_export_curtailment_and_strike_basis():
     assert summary["design_checks"]["export_is_negligible"] is True
     assert (
         summary["private_wire_strike"]["year_one_private_wire_strike_vnd_per_kwh"]
-        == 1149.86
+        == 1254.97
     )
 
 

@@ -27,7 +27,7 @@
       "claim": "Without the 100 MW plant charges the calibration reproduces the deck's payback and lowest DSCR, and an IRR is found where PySAM gives up",
       "run": "python -m pytest -q --no-cov tests/python/integration/test_calibration_payback.py",
       "fails_on_base": true,
-      "base_fail_pattern": "4 failed"
+      "base_fail_pattern": "[46] failed"
     },
     {
       "id": "case-3-suite",

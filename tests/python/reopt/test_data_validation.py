@@ -432,3 +432,30 @@ class TestExportRules:
             f"active export_rules file {filename!r} does not cite Decree 243/2026 in _meta.source"
         )
 
+    def test_active_ceiling_prices_are_those_of_decision_2946(self, export_data):
+        """Decision 2946/QD-BCT, 5 Nov 2026, Article 1: North, Central, South, VND/kWh before VAT."""
+        prices = {
+            tech: tuple(regions[region] for region in ("north", "central", "south"))
+            for tech, regions in export_data["dppa_ceiling_tariffs_vnd_per_kwh"].items()
+            if tech != "notes"
+        }
+        assert prices == {
+            "solar_ground_no_storage": (1591.02, 1293.17, 1104.32),
+            "solar_floating_no_storage": (1939.74, 1560.63, 1340.21),
+            "solar_ground_with_bess": (1813.48, 1469.90, 1254.97),
+            "solar_floating_with_bess": (2120.31, 1703.21, 1461.39),
+        }
+
+    def test_active_usd_prices_are_the_vnd_prices_converted(self, manifest):
+        raw, _ = _load_data_file(manifest, "export_rules")
+        rate = raw["_meta"]["exchange_rate_vnd_per_usd"]
+        vnd = raw["data"]["dppa_ceiling_tariffs_vnd_per_kwh"]
+        usd = raw["data"]["dppa_ceiling_tariffs_usd_per_kwh"]
+        for tech in vnd.keys() - {"notes"}:
+            for region, price in vnd[tech].items():
+                assert usd[tech][region] == pytest.approx(price / rate, abs=6e-5), f"{tech}/{region}"
+        rooftop = raw["data"]["rooftop_solar"]
+        assert rooftop["surplus_purchase_rate_usd_per_kwh"] == pytest.approx(
+            rooftop["surplus_purchase_rate_vnd_per_kwh"] / rate, abs=6e-5
+        )
+

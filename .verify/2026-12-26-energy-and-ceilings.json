@@ -1,0 +1,29 @@
+{
+  "task": "sell all the energy in developer runs, and use the November 2026 ceiling prices",
+  "claims": [
+    {
+      "id": "all-energy-sold",
+      "claim": "run_single_owner_model sells all the energy in its profile instead of 99% of it",
+      "run": "python -m pytest -q --no-cov tests/python/pysam/test_single_owner_full_chain.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "AssertionError"
+    },
+    {
+      "id": "ceiling-in-use",
+      "claim": "The active export rules give the Decision 2946 ceiling for ground solar in the South, and the surplus price is unchanged",
+      "run": "python -X utf8 .verify/checks/ceiling_in_use.py",
+      "expect_output": "ceiling is 1254.97, surplus is 671"
+    },
+    {
+      "id": "data-tests",
+      "claim": "The policy data, preprocessing and DPPA Case 1 tests pass",
+      "run": "python -m pytest -q --no-cov tests/python/reopt/test_data_validation.py tests/python/integration/test_dppa_case_1.py tests/python/pysam/test_dppa_case_1_pvwatts.py",
+      "expect_output": "passed"
+    },
+    {
+      "id": "lint",
+      "claim": "ruff passes on the paths CI checks",
+      "run": "python -m ruff check src scripts tests"
+    }
+  ]
+}
