@@ -210,7 +210,7 @@ def main():
     )
 
     sweep_results = []
-    for rate in DEFAULT_RATE_SWEEP_VND_PER_KW_MONTH:
+    for rate in sorted({*DEFAULT_RATE_SWEEP_VND_PER_KW_MONTH, capacity_charge}):
         current = compute_demand_charge_savings(bau_monthly, solar_bess_monthly, rate)
         shaved = compute_demand_charge_savings(bau_monthly, demand_shaved_monthly, rate)
         sweep_results.append(
@@ -228,10 +228,7 @@ def main():
         )
 
     pilot_rate = capacity_charge
-    pilot = next(
-        (r for r in sweep_results if r["rate_vnd_per_kw_month"] == pilot_rate),
-        sweep_results[-1],
-    )
+    pilot = next(r for r in sweep_results if r["rate_vnd_per_kw_month"] == pilot_rate)
 
     output = {
         "source_reopt": str(Path(args.reopt)),

@@ -51,6 +51,7 @@ def load_tou_periods_from_tariff(tariff_path: str | None = None) -> tuple[set[in
     if not path.exists():
         return set(PEAK_HOURS_WEEKDAY), set(OFFPEAK_HOURS)
     tariff = json.loads(path.read_text(encoding="utf-8"))
+    tariff = tariff.get("data", tariff)
     schedule = tariff.get("tou_schedule", {}).get("weekday", {})
     peak = set(schedule.get("peak_hours", list(PEAK_HOURS_WEEKDAY)))
     offpeak = set(schedule.get("offpeak_hours", list(OFFPEAK_HOURS)))
@@ -62,7 +63,7 @@ def load_regime_tou_periods(regime_id: str, registry_path: str | None = None) ->
     if not path.exists():
         return None
     registry = json.loads(path.read_text(encoding="utf-8"))
-    regimes = registry.get("regimes", {})
+    regimes = registry.get("data", registry).get("regimes", {})
     regime = regimes.get(regime_id)
     if not regime:
         return None

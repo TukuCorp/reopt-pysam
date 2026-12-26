@@ -20,17 +20,13 @@ volumes (70, 80, 90, 100% of factory 9,750 MWh/yr). For each scenario:
   (deck slide 19 "DSCR >= ~1.20x every year").
 
 The sweep runs on the calibration's project basis (5,256 kWp solar, 4 MWh
-lean BESS for Case 6, no BESS shock; see PHASE-03). Because the
-calibration did **not** converge (monotonic miss per RISK-03-01), the
-sweep runs at multiple CAPEX values (1M, 2M, 3M, 4M USD) to
-characterize the gate behavior and identify the "0 of 56" candidate.
+lean BESS for Case 6, no BESS shock; see PHASE-03), at the build cost
+where the model returns the deck's Case 6 seller IRR. The load is the
+factory's 2024 meter and the output follows a solar day.
 
-Sensitivities (TASK-04-03): re-run at (a) the real Emivest 2024 meter
-load (`data/raw/factory_a/emivest_load_profile_1hr_2024.csv`) and
+Sensitivities (TASK-04-03): re-run at (a) a synthetic load shape and
 (b) FMP at the repo's `vn_deal_defaults_2026` sensitivity center 1,700
-VND/kWh. The Emivest load is a sensitivity (not the anchor per
-DEC-002); FMP 1,700 is the repo's forward-looking sensitivity center
-per DEC-003.
+VND/kWh, the repo's forward-looking sensitivity center per DEC-003.
 
 Usage (from repo root):
     .venv\\Scripts\\python.exe scripts/python/integration/ceba_deck/sweep_56.py
@@ -71,6 +67,7 @@ from reopt_pysam_vn.integration.settlement import (
     ContractParams,
     compute_hourly_settlement,
 )
+from reopt_pysam_vn.pysam.generation_profile import synthetic_shape_8760
 from reopt_pysam_vn.pysam.single_owner import (
     SingleOwnerInputs,
     run_single_owner_model,
@@ -103,6 +100,7 @@ SOLAR_KWP = SOLAR_CAPACITY_FRACTION_OF_FACTORY_LOAD * FACTORY_A_ANNUAL_KWH / (
 )
 ANNUAL_GEN_KWH = SOLAR_KWP * 8760.0 * SOLAR_CAPACITY_FACTOR
 BESS_ENERGY_KWH = 4_000.0  # lean Case-6 BESS (no replacement shock)
+SOLAR_SHAPE = synthetic_shape_8760()  # daylight arc for southern Vietnam; scaled to each volume
 
 # Disclosed deal terms (deck slide 18 + 22)
 DEBT_FRACTION = 0.70
@@ -225,6 +223,8 @@ def _run_finance(
         ppa_escalation_rate_fraction=PPA_ESCALATION,
         om_escalation_rate_fraction=OM_ESCALATION,
         depreciation_schedule=DEPRECIATION_SCHEDULE,
+        # The deck lists no such charges, and PySAM's are sized for a 100 MW plant.
+        zero_reference_plant_defaults=True,
         metadata={
             "sweep": "56_scenario",
             "strike": strike_vnd_kwh,
@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--capex",
         type=float,
-        default=4_000_000.0,
+        default=3_350_000.0,  # Case 6 in calibrate_cases.py
         help="Reference CAPEX USD for the sweep (scaled by volume_pct).",
     )
     parser.add_argument(
@@ -303,8 +303,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--load-source",
         choices=("synthetic", "emivest"),
-        default="synthetic",
-        help="Factory load source (synthetic 9,750 MWh anchor; emivest 2024 meter sensitivity).",
+        default="emivest",
+        help="Factory load source (emivest: the factory's 2024 meter; synthetic: a made-up shape).",
     )
     parser.add_argument(
         "--out",
@@ -319,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
 
     fmp = FMP_DECK_ANCHOR if args.fmp_anchor == "deck" else FMP_REPO_SENSITIVITY_CENTER
     load_kw = _load_factory_load_8760(args.load_source == "emivest")
-    gen_kw = load_kw  # matched == load (the project is sized to cover the contract volume)
+    gen_kw = SOLAR_SHAPE
     bau = _bau_bill_8760(load_kw, fmp)
 
     print(
@@ -388,18 +388,10 @@ def main(argv: list[str] | None = None) -> int:
             "kpp_product": KKPP_PRODUCT,
         },
         "calibration_note": (
-            "PHASE-03 calibration did not converge (monotonic miss: model "
-            "returns null IRR across the entire CAPEX range explored). "
-            f"Sweep runs at a reference CAPEX of ${args.capex:,.0f} USD "
-            "(scaled by contract_volume_pct). The gate behavior reported "
-            "below characterizes the project at this basis; it does NOT "
-            "match the deck's Case 5/6 framing because the deck's stated "
-            "seller IRR / NPV / DSCR are unreachable under the disclosed "
-            "deal terms. The '0 of 56' finding here is the repo's "
-            "characterization, not the deck's. PHASE-04 exit criterion "
-            "fulfilled: every scenario carries a verdict; the four "
-            "disclosed gate rows are present; sensitivities (load-source + "
-            "fmp-anchor) are tabulated."
+            f"Sweep runs at a reference CAPEX of ${args.capex:,.0f} USD (scaled by "
+            "contract_volume_pct). The default is the Case 6 build cost from "
+            "calibrate_cases.py, which the deck does not state. Output follows a "
+            "solar day; the battery's shifting is not modeled."
         ),
         "bau_baseline": bau,
         "sweep": rows,
@@ -407,6 +399,7 @@ def main(argv: list[str] | None = None) -> int:
             "n_total": n_total,
             "n_passing_all_three_gates": n_passing,
             "pass_rate_frac": (n_passing / n_total) if n_total else 0.0,
+            # The deck says 56, but its own 12 strikes x 4 volumes make 48; this grid has 44.
             "headline": (
                 f"{n_passing} of {n_total} scenarios pass all three gates"
                 + (" (matches deck '0 of 56' headline)" if n_passing == 0

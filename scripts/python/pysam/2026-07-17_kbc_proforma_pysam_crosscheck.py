@@ -64,7 +64,7 @@ def run_single_owner_model_clean(inputs: SingleOwnerInputs) -> dict:
     financial_model = so.from_existing(system_model, runtime.system_config)
 
     system_model.Plant.system_capacity = float(inputs.system_capacity_kw)
-    system_model.Plant.derate = 1.0
+    system_model.Plant.derate = 0.0  # a percentage
     system_model.Plant.energy_output_array = [float(v) for v in inputs.generation_profile_kw]
     system_model.Plant.spec_mode = 1
     system_model.Lifetime.analysis_period = int(inputs.analysis_years)

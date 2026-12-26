@@ -298,11 +298,15 @@ def compute_hourly_settlement(
     contract_params: ContractParams,
     *,
     market_source_label: str = "",
+    energy_price_vnd_kwh: list[float] | None = None,
 ) -> SettlementResult:
+    """Settle every hour. EVN bills matched energy at ``energy_price_vnd_kwh`` (CFMP) when
+    given; the contract itself always settles on ``fmp_vnd_kwh``."""
     loads = _pad_to_8760(loads_kw)
     generation = _pad_to_8760(generation_kw)
     tariff = _pad_to_8760(tariff_rates_vnd_kwh)
     fmp = _pad_to_8760(fmp_vnd_kwh)
+    energy_price = fmp if energy_price_vnd_kwh is None else _pad_to_8760(energy_price_vnd_kwh)
 
     p = contract_params
     kpp = p.kpp_factor
@@ -344,7 +348,7 @@ def compute_hourly_settlement(
             curtailed = 0.0
 
         if p.mode == "virtual_cfd":
-            evn_matched_payment = matched * market_price * kpp
+            evn_matched_payment = matched * energy_price[hour_idx] * kpp
             dppa_charge = matched * p.dppa_adder_vnd_kwh
             shortfall_payment = shortfall * retail_price
             buyer_cfd = matched * (p.strike_vnd_kwh - market_price)

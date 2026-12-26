@@ -1,0 +1,49 @@
+{
+  "task": "settle the parked number corrections",
+  "claims": [
+    {
+      "id": "market-price",
+      "claim": "Case 3 market prices are read as VND/kWh and the developer earns only the strike",
+      "run": "python -m pytest -q --no-cov tests/python/integration/test_case_3_market_price.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "3 failed"
+    },
+    {
+      "id": "hourly-bill",
+      "claim": "The Case 3 buyer's bill is settled hour by hour on delivered energy, and hours with money back are counted",
+      "run": "python -m pytest -q --no-cov tests/python/integration/test_case_3_hourly_buyer_bill.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "3 failed"
+    },
+    {
+      "id": "deck-buyer",
+      "claim": "The July deck check uses the deck's sign, the real meter load and a solar day, and lands within 2 points of the deck's buyer figures",
+      "run": "python -m pytest -q --no-cov tests/python/integration/test_deck_buyer_vs_bau.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "8 failed"
+    },
+    {
+      "id": "deck-returns",
+      "claim": "Without the 100 MW plant charges the calibration reproduces the deck's payback and lowest DSCR, and an IRR is found where PySAM gives up",
+      "run": "python -m pytest -q --no-cov tests/python/integration/test_calibration_payback.py",
+      "fails_on_base": true,
+      "base_fail_pattern": "4 failed"
+    },
+    {
+      "id": "case-3-suite",
+      "claim": "The other Case 3 and deck tests still pass",
+      "run": "python -m pytest -q --no-cov tests/python/integration -k 'case_3 or deck or script_output'",
+      "expect_output": "passed"
+    },
+    {
+      "id": "lint",
+      "claim": "ruff passes on the paths CI checks",
+      "run": "python -m ruff check src scripts tests"
+    },
+    {
+      "id": "types",
+      "claim": "mypy passes on the public packages",
+      "run": "python -m mypy src/python/reopt_pysam_vn/analysis src/python/reopt_pysam_vn/webapp"
+    }
+  ]
+}

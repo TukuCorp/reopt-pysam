@@ -4,7 +4,7 @@ Phase F: PySAM SingleOwner developer validation for Saigon18 DPPA Case 3 bounded
 Uses the existing reopt_pysam_vn.pysam.single_owner infrastructure:
 - generation_profile_kw from REopt PV delivery series
 - installed_cost_usd from REopt Financial.initial_capital_costs
-- ppa_price = strike + DPPA adder + KPP * market_ref (CFMP)
+- ppa_price = strike (the market pays FMP and the buyer tops it up)
 - Vietnam defaults: zero US incentives, MACRS-5 depreciation with zero bonus
 """
 
@@ -28,7 +28,7 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     load_saigon18_cfmp_series,
     load_saigon18_fmp_series,
     load_saigon18_load_series,
-    load_saigon18_tou_series,
+    load_weighted_evn_vnd_per_kwh,
 )
 from reopt_pysam_vn.pysam.single_owner import (
     build_single_owner_inputs,
@@ -94,14 +94,14 @@ def main() -> None:
 
     pv_to_load = reopt.get("PV", {}).get("electric_to_load_series_kw", [])
     pv_to_grid = reopt.get("PV", {}).get("electric_to_grid_series_kw", [])
-    _storage_to_load = reopt.get("ElectricStorage", {}).get(
-        "storage_to_load_series_kw", []
-    )
+    storage_to_load = reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0] * 8760
 
     if pv_to_load and pv_to_grid:
         if len(pv_to_load) == 8760 and len(pv_to_grid) == 8760:
+            # The buyer pays the same price for energy that reaches it through the battery.
             generation_profile_kw = [
-                float(pv_to_load[i]) + float(pv_to_grid[i]) for i in range(8760)
+                float(pv_to_load[i]) + float(pv_to_grid[i]) + float(storage_to_load[i])
+                for i in range(8760)
             ]
         else:
             generation_profile_kw = [0.0] * 8760
@@ -117,24 +117,22 @@ def main() -> None:
     load = load_saigon18_load_series(extracted)
     cfmp = load_saigon18_cfmp_series(extracted)
     fmp = load_saigon18_fmp_series(extracted)
-    tou = load_saigon18_tou_series(extracted)
 
     annual_load_kwh = sum(load)
-    avg_tou = sum(tou) / len(tou) if tou else 0.0
     avg_cfmp = sum(cfmp) / len(cfmp) if cfmp else 0.0
     avg_fmp = sum(fmp) / len(fmp) if fmp else 0.0
     market_price_vnd = avg_cfmp if avg_cfmp > 0 else avg_fmp
 
-    weighted_evn = avg_tou
+    weighted_evn = load_weighted_evn_vnd_per_kwh(extracted)
     strike_vnd = weighted_evn * 0.95
     adder = DEFAULT_DPPA_ADDER_VND_PER_KWH
     kpp = DEFAULT_KPP_FACTOR
 
     matched_kwh = min(annual_load_kwh, annual_gen_kwh)
 
-    developer_rate_vnd = (
-        float(strike_vnd) + float(adder) + float(market_price_vnd) * float(kpp)
-    )
+    # The market pays the market price and the buyer tops it up to the strike;
+    # the grid charge and loss factor go to EVN.
+    developer_rate_vnd = float(strike_vnd)
     developer_rate_usd = developer_rate_vnd / EXCHANGE_RATE
 
     capital_cost_usd = float(
@@ -188,9 +186,9 @@ def main() -> None:
 
     pysam_result = run_single_owner_model(so_inputs)
 
-    npv = pysam_result.get("outputs", {}).get("project_return_aftertax_npv")
+    npv = pysam_result.get("outputs", {}).get("project_return_aftertax_npv_usd")
     min_dscr = pysam_result.get("outputs", {}).get("min_dscr")
-    irr = pysam_result.get("outputs", {}).get("project_return_aftertax_irr")
+    irr = pysam_result.get("outputs", {}).get("project_return_aftertax_irr_fraction")
 
     decision, reason = screening_decision(npv, min_dscr)
 

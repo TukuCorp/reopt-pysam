@@ -189,9 +189,9 @@ def build_phase_cde_html() -> str:
       <tr><th>Formula</th><th>Expression</th></tr>
       <tr><td>Matched quantity</td><td><code>min(annual_load_kwh, annual_gen_kwh)</code></td></tr>
       <tr><td>Shortfall quantity</td><td><code>max(0, annual_load_kwh − matched_kwh)</code></td></tr>
-      <tr><td>EVN matched payment</td><td><code>matched_kwh × market_price × KPP ({DEFAULT_KPP})</code></td></tr>
+      <tr><td>EVN matched payment</td><td><code>matched_kwh × CFMP × KPP ({DEFAULT_KPP})</code></td></tr>
       <tr><td>DPPA charge</td><td><code>matched_kwh × {DEFAULT_DPPA_ADDER} VND/kWh</code></td></tr>
-      <tr><td>CfD payment</td><td><code>matched_kwh × (strike − market_price)</code></td></tr>
+      <tr><td>CfD payment</td><td><code>matched_kwh × (strike − FMP)</code></td></tr>
       <tr><td>Shortfall payment</td><td><code>shortfall_kwh × weighted_EVN_tariff</code></td></tr>
       <tr><td>Blended cost</td><td><code>total_payment / annual_load_kwh</code></td></tr>
     </table>
@@ -219,7 +219,8 @@ def build_phase_cde_html() -> str:
       <tr><td>CfD payment</td><td>{_vnd(settlement.get("cfd_payment_vnd", 0))}</td></tr>
       <tr><td>Total buyer payment</td><td>{_vnd(total_payment)}</td></tr>
       <tr><td>EVN total cost</td><td>{_vnd(evn_total)}</td></tr>
-      <tr><td>Market reference price</td><td>{settlement.get("market_reference_price_vnd_per_kwh", 0):.6f} VND/kWh</td></tr>
+      <tr><td>Market price for energy (CFMP)</td><td>{settlement.get("market_reference_price_vnd_per_kwh", 0):.6f} VND/kWh</td></tr>
+      <tr><td>Market price for the contract (FMP)</td><td>{settlement.get("contract_reference_price_vnd_per_kwh", 0):.6f} VND/kWh</td></tr>
       <tr><td>Strike price</td><td>{strike_vnd:.6f} VND/kWh</td></tr>
     </table>
   </div>

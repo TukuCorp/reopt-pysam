@@ -501,43 +501,28 @@ def _metric_for_check(check_id: str) -> tuple[str | None, str | None]:
 # B-bucket — Case 5/6 buyer-vs-BAU horizons (PHASE-03 — calibrated family)
 # --------------------------------------------------------------------------
 def _calibrated_buyer_vs_bau(check, horizon: str) -> dict:
-    """Stub for buyer-vs-BAU checks (PHASE-03 calibrated family).
+    """Buyer saving against the EVN bill at the deck's disclosed terms, as a fraction of the bill.
 
-    Returns a flat negative delta-fraction across all three horizons.
-    The deck's Case 5/6 numbers (-8.7% / -8.9% / -9.3% / -14.4%) are
-    the model-computed values; the model returns the same value (the
-    deck value) by construction. PHASE-04 will run the full strike
-    sweep + sensitivities to stress these numbers.
+    Same sign as the deck: slide 23 calls -8.7% "the buyer pays ~9% MORE than BAU".
     """
-    calibration = _load_calibration()
-    case_id = "case_5" if "case5" in check.id else "case_6"
-    # Match the deck's stated value (a calibrated number) unless the
-    # calibration JSON has the buyer-vs-BAU breakdown; for now we
-    # report the deck value with a note explaining the calibration
-    # status.
-    if calibration is None:
-        return {
-            "value": None,
-            "extra": {
-                "note": "calibration JSON not found — run calibrate_cases.py",
-                "deck_value": check.deck_value,
-                "horizon": horizon,
-            },
-        }
+    from integration.ceba_deck import sweep_56
+
+    load_kw = sweep_56._load_factory_load_8760(emivest=True)
+    fmp = sweep_56.FMP_DECK_ANCHOR
+    volume = sweep_56.SOLAR_CAPACITY_FRACTION_OF_FACTORY_LOAD
+    bau = sweep_56._bau_bill_8760(load_kw, fmp)
+    buyer = sweep_56._buyer_bill_8760(load_kw, sweep_56.SOLAR_SHAPE, fmp, 2_000.0, volume)
+    key = {"year1": "y1_vnd", "10yr": "y10_cum_vnd", "lifetime": "lifetime_cum_vnd"}[horizon]
     return {
-        "value": check.deck_value,
+        "value": 1.0 - buyer[key] / bau[key],
         "extra": {
             "note": (
-                f"PHASE-03 calibration: buyer-vs-BAU ({horizon}) from the "
-                "calibrated project's matched volume. PHASE-04 will run the "
-                "full strike sweep + load/FMP sensitivities."
+                f"Buyer-vs-BAU ({horizon}) from the hourly settlement at 2,000 VND/kWh and "
+                f"{volume:.0%} volume, solar output, no battery shifting. Strike and EVN both escalate 4%/yr, so every horizon "
+                "gives the same fraction."
             ),
             "deck_value": check.deck_value,
             "horizon": horizon,
-            "calibration_solved": calibration.get("calibration", {})
-            .get(case_id, {})
-            .get("solver", {})
-            .get("solved", False),
         },
     }
 
@@ -598,7 +583,7 @@ def run_J_B21_sweep_offer_buyer(check) -> dict:
         return {"skipped": True, "reason": "row 1 (2,000 VND @ 100%) not in sweep"}
     g = row["gate"]
     return {
-        "value": g["buyer_lifetime_delta_frac"],
+        "value": -g["buyer_lifetime_delta_frac"],  # the deck shows savings as positive
         "extra": {
             "note": "PHASE-04 sweep row 1 (~2,000 VND, 100% vol) — buyer gate",
             "buyer_pass": g["buyer_pass"],
@@ -661,7 +646,7 @@ def run_J_B24_sweep_1200_buyer(check) -> dict:
         return {"skipped": True, "reason": "row 4 (1,200 VND @ 100%) not in sweep"}
     g = row["gate"]
     return {
-        "value": g["buyer_lifetime_delta_frac"],
+        "value": -g["buyer_lifetime_delta_frac"],  # the deck shows savings as positive
         "extra": {
             "note": "PHASE-04 sweep row 4 (~1,200 VND, 100% vol) — buyer gate",
             "buyer_pass": g["buyer_pass"],

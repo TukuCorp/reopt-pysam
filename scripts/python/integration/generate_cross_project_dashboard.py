@@ -52,6 +52,10 @@ def bar(value: float, max_val: float, color: str) -> str:
     )
 
 
+def capex_per_kw(capex_usd: float, capacity_mw: float) -> float:
+    return capex_usd / (capacity_mw * 1_000.0)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -90,7 +94,7 @@ def main():
     s18_bess_reopt_val = bess_s["reopt_free_optimization"]["annual_value_usd"]
     s18_demand_savings = tariff_s["pilot_case"]["current_dispatch"]["demand_savings_usd"]
     s18_peak_reduction = tariff_s["peak_reduction_current_kw"]
-    s18_capex_per_mw = s18_capex / (s18_pv_mw + s18_bess_mw)
+    s18_capex_per_kw = capex_per_kw(s18_capex, s18_pv_mw + s18_bess_mw)
 
     # ── Load North Thuan artifacts ───────────────────────────────────────────
     nt = load_json(NT_REPORTS / "2026-03-29_north-thuan-validation.json")
@@ -104,7 +108,7 @@ def main():
     _nt_bess_mwh = 40.0
     nt_capex = nt_a["total_capex_usd"]
     nt_total_mw = nt_solar_mw + nt_wind_mw + nt_bess_mw
-    nt_capex_per_mw = nt_capex / nt_total_mw
+    nt_capex_per_kw = capex_per_kw(nt_capex, nt_total_mw)
     nt_gen_gwh = nt_c["total_gen_gwh_yr1"]
     nt_matched_gwh = nt_c["matched_gwh_yr1"]
     nt_proj_irr = nt_c["project_irr_pct"]
@@ -216,7 +220,7 @@ def main():
       <div style="margin-top:10px;">
         <div class="row-item"><span>Site</span><strong>Ninh Sim, Khanh Hoa (12.48°N, 109.09°E proxy)</strong></div>
         <div class="row-item"><span>Total CAPEX</span><strong>{fmt_money(s18_capex)}</strong></div>
-        <div class="row-item"><span>CAPEX / MW</span><strong>${s18_capex_per_mw:,.0f}/kW</strong></div>
+        <div class="row-item"><span>CAPEX / kW</span><strong>${s18_capex_per_kw:,.0f}/kW</strong></div>
         <div class="row-item"><span>Year-1 solar generation</span><strong>{s18_gen_gwh:.1f} GWh</strong></div>
         <div class="row-item"><span>Contract type</span><strong>Private-wire @ 1,100 VND/kWh</strong></div>
         <div class="row-item"><span>Strike vs ceiling</span><strong>1,100 / 1,149.86 VND/kWh ({s18_headroom_vnd:.2f} VND/kWh headroom)</strong></div>
@@ -234,7 +238,7 @@ def main():
       <div style="margin-top:10px;">
         <div class="row-item"><span>Site</span><strong>North Thuan Province (~11.7°N)</strong></div>
         <div class="row-item"><span>Total CAPEX</span><strong>{fmt_money(nt_capex)}</strong></div>
-        <div class="row-item"><span>CAPEX / MW</span><strong>${nt_capex_per_mw:,.0f}/kW</strong></div>
+        <div class="row-item"><span>CAPEX / kW</span><strong>${nt_capex_per_kw:,.0f}/kW</strong></div>
         <div class="row-item"><span>Year-1 total generation</span><strong>{nt_gen_gwh:.1f} GWh (solar + wind)</strong></div>
         <div class="row-item"><span>Matched volume</span><strong>{nt_matched_gwh:.1f} GWh (59.6% self-consumption)</strong></div>
         <div class="row-item"><span>Contract type</span><strong>Virtual CfD @ 5.500 ¢/kWh</strong></div>
@@ -259,7 +263,7 @@ def main():
     <tr><td>Technology</td><td>40.36 MWp Solar + 66 MWh BESS</td><td>Same</td><td>30 MW Solar + 20 MW Wind + 10 MW/40 MWh BESS</td></tr>
     <tr><td>DPPA type</td><td>None (avoided cost only)</td><td>Private-wire @ 1,100 VND/kWh</td><td>Virtual CfD (NDS7025) @ 5.500 ¢/kWh</td></tr>
     <tr><td>Total CAPEX</td><td class="s18">{fmt_money(s18_capex)}</td><td class="s18">{fmt_money(s18_capex)}</td><td class="nt">{fmt_money(nt_capex)}</td></tr>
-    <tr><td>CAPEX / total MW</td><td class="s18">${s18_capex_per_mw:,.0f}/kW</td><td class="s18">Same</td><td class="nt">${nt_capex_per_mw:,.0f}/kW</td></tr>
+    <tr><td>CAPEX / total kW</td><td class="s18">${s18_capex_per_kw:,.0f}/kW</td><td class="s18">Same</td><td class="nt">${nt_capex_per_kw:,.0f}/kW</td></tr>
     <tr><td>Year-1 generation</td><td>{s18_gen_gwh:.1f} GWh (solar)</td><td>Same</td><td>{nt_gen_gwh:.1f} GWh (solar+wind)</td></tr>
     <tr><td>Unlevered / Project IRR</td><td class="s18">{fmt_pct(s18_unlevered_irr * 100)}</td><td class="s18">{fmt_pct(s18_unlevered_irr * 100)}</td><td class="nt">{fmt_pct(nt_proj_irr)}</td></tr>
     <tr><td>Equity IRR</td><td class="s18">{fmt_pct(s18_eq_irr_a * 100)}</td><td class="good">{fmt_pct(s18_eq_irr_d * 100)}</td><td class="good">{fmt_pct(nt_eq_irr)}</td></tr>
@@ -366,8 +370,8 @@ def main():
 
   <h2>Key Takeaways</h2>
   <div class="callout">
-    <strong>1. CAPEX efficiency:</strong> North Thuan achieves {fmt_money(nt_capex)} CAPEX for 50 MW hybrid (${nt_capex_per_mw:,.0f}/kW) —
-    substantially cheaper than Saigon18's {fmt_money(s18_capex)} for 40.36 MWp solar-only (${s18_capex_per_mw:,.0f}/kW).
+    <strong>1. CAPEX efficiency:</strong> North Thuan achieves {fmt_money(nt_capex)} CAPEX for 50 MW hybrid (${nt_capex_per_kw:,.0f}/kW) —
+    substantially cheaper than Saigon18's {fmt_money(s18_capex)} for 40.36 MWp solar-only (${s18_capex_per_kw:,.0f}/kW).
     Wind addition lowers blended CAPEX/MW significantly.
   </div>
   <div class="callout" style="margin-top:10px;">

@@ -75,6 +75,7 @@ class PVWattsBatterySingleOwnerInputs:
     fixed_om_usd_per_year: float = 10_000.0
     battery_can_grid_charge: bool = False
     battery_dispatch_mode: str = "peak_shaving_look_ahead"
+    include_hourly_served_load: bool = False
     # "vn_sl_15yr" = VN Circular 45 SL 15-yr (default)
     # "vn_sl_10yr" = VN SL 10-yr via custom schedule
     # "us_macrs_5yr" = US 5-yr MACRS (legacy / comparison only)
@@ -287,6 +288,9 @@ def run_pvwatts_battery_single_owner_model(
         float(inputs.ppa_escalation_rate_fraction) * 100.0
     ]
 
+    financial_model.SystemOutput.degradation = [
+        float(inputs.degradation_fraction_per_year) * 100.0
+    ]
     financial_model.Revenue.ppa_soln_mode = 1
     financial_model.Revenue.ppa_price_input = [
         float(inputs.ppa_price_input_usd_per_kwh)
@@ -465,6 +469,22 @@ def run_pvwatts_battery_single_owner_model(
             "annual_battery_discharge_to_load_kwh": annual_battery_discharge_to_load_kwh,
             "annual_estimated_curtailment_kwh": annual_estimated_curtailment_kwh,
         },
+        **(
+            {
+                "hourly_served_load_kw": [
+                    float(pv_kw) + float(batt_kw)
+                    for pv_kw, batt_kw in zip(
+                        batt_model.Outputs.system_to_load[:8760],
+                        batt_model.Outputs.batt_to_load[:8760],
+                    )
+                ],
+                "hourly_grid_to_battery_kw": [
+                    float(kw) for kw in batt_model.Outputs.grid_to_batt[:8760]
+                ],
+            }
+            if inputs.include_hourly_served_load
+            else {}
+        ),
         "annual_cashflows": build_annual_cashflow_table(
             analysis_years,
             revenue,
