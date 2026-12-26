@@ -1,0 +1,563 @@
+{
+  "published_report": "reports/archive/2026-04/2026-04-21-dppa-case-3-final.html",
+  "exchange_rate_vnd_per_usd": 25450.0,
+  "evn_average_vnd_per_kwh": 1913.4239987259264,
+  "strike_vnd_per_kwh": 1817.7527987896299,
+  "grid_charge_vnd_per_kwh": 523.34,
+  "loss_factor": 1.027263,
+  "target_dscr": 1.3,
+  "cases": {
+    "corrected": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 1650.0
+      },
+      "solar_made_kwh": 6843120.0,
+      "delivered_kwh": 6756565.749936907,
+      "through_battery_kwh": 793708.4862350721,
+      "npv_to_a_self_owner_usd": 1982571.1,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 6756565.749936935,
+        "bill_vnd": 353355926970.2905,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 784066740.8445435,
+        "extra_cost_fraction": 0.0022238494596088587,
+        "break_even_strike_vnd": 1701.7076406629792
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6448284.488554121,
+          "bill_vnd": 353320152422.5657,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 748292193.11969,
+          "extra_cost_fraction": 0.0021223820659786005,
+          "break_even_strike_vnd": 1701.7076406630106
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6756565.749936935,
+          "bill_vnd": 360788666004.9147,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 3775124439.281128,
+          "extra_cost_fraction": 0.010574177166294146,
+          "break_even_strike_vnd": 1281.9185389258
+        }
+      },
+      "developer": {
+        "capex_usd": 3930000.0,
+        "replacement_usd": 198000.0,
+        "npv_usd": 134192.00782570685,
+        "irr_fraction": 0.1328410559973396,
+        "min_dscr": 1.0510061711972625,
+        "first_year_revenue_usd": 482584.1376091932
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 271359.94128457876,
+          "irr_fraction": 0.14201384147071655,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1749.7524613944026
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 288750.0,
+          "npv_usd": 109101.03174820985,
+          "irr_fraction": 0.1310548207487745,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1820.5324218620856
+        },
+        "150 USD/kWp of site and other costs": {
+          "capex_usd": 4650000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": -429375.99385805766,
+          "irr_fraction": 0.09705571067890109,
+          "min_dscr": 0.884641336546411,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 2113.27827245569
+        },
+        "4 USD/kWp a year of other running costs": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": -10814.476961236447,
+          "irr_fraction": 0.12242161901950305,
+          "min_dscr": 1.0052126842030502,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1884.386414001863
+        },
+        "10% of the solar cost set aside for replacements": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 558000.0,
+          "npv_usd": 34657.55727034737,
+          "irr_fraction": 0.1257101435470147,
+          "min_dscr": 0.9264302880359431,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1877.7156124149365
+        },
+        "2% of output curtailed": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 64041.79419421032,
+          "irr_fraction": 0.12780132484243073,
+          "min_dscr": 1.027986160333492,
+          "first_year_revenue_usd": 472932.45485700935,
+          "strike_needed_vnd": 1846.2942848149007
+        },
+        "paid only for output left after grid losses": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": -25844.889208809473,
+          "irr_fraction": 0.12134247720566883,
+          "min_dscr": 0.9984895655074894,
+          "first_year_revenue_usd": 460565.31145230064,
+          "strike_needed_vnd": 1895.948909025122
+        },
+        "panels lose 2% in the second year": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 82435.28208100866,
+          "irr_fraction": 0.12914876676073062,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1833.0841524621173
+        },
+        "strike grows 5% a year, not 4%": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 377756.2718788183,
+          "irr_fraction": 0.14870781973327543,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1706.257624493993
+        },
+        "tax holiday, then lower rates to year 15": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 262616.6394581187,
+          "irr_fraction": 0.1418590118942367,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1745.5872371300586
+        },
+        "depreciation over 20 years, not 15": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 90284.86121250293,
+          "irr_fraction": 0.12959995291306498,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1829.0865079850512
+        },
+        "exchange rate 26,000 VND per USD": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 59994.66648470005,
+          "irr_fraction": 0.1275105777213804,
+          "min_dscr": 1.026658082783659,
+          "first_year_revenue_usd": 472375.6270059218,
+          "strike_needed_vnd": 1848.4741192751683
+        },
+        "return target 10% a year, not 8% above inflation": {
+          "capex_usd": 3930000.0,
+          "replacement_usd": 198000.0,
+          "npv_usd": 541100.49006436,
+          "irr_fraction": 0.1328410559973396,
+          "min_dscr": 1.0510061711972625,
+          "first_year_revenue_usd": 482584.1376091932,
+          "strike_needed_vnd": 1628.1221623006093
+        },
+        "all eleven together: the workbook's basis": {
+          "capex_usd": 4650000.0,
+          "replacement_usd": 558000.0,
+          "npv_usd": -484822.02922791895,
+          "irr_fraction": 0.0771333258926903,
+          "min_dscr": 0.6823646995233318,
+          "first_year_revenue_usd": 441806.1320358396,
+          "strike_needed_vnd": 2036.4954656262473
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "developer_and_lender": 1809.3092052499683,
+        "developer_with_full_debt": 1748.658349764359,
+        "debt_paid": 1737.7096475851556
+      }
+    },
+    "no-minimum": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 0.0
+      },
+      "solar_made_kwh": 6843120.0,
+      "delivered_kwh": 6840322.274154162,
+      "through_battery_kwh": 0.0,
+      "npv_to_a_self_owner_usd": 2014401.64,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 6840322.274154142,
+        "bill_vnd": 354550591673.5076,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 1978731444.0616455,
+        "extra_cost_fraction": 0.005612278423961376,
+        "break_even_strike_vnd": 1528.4782054655411
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6528219.4608335635,
+          "bill_vnd": 354460308259.1104,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 1888448029.6644287,
+          "extra_cost_fraction": 0.0053562074648710436,
+          "break_even_strike_vnd": 1528.478205465327
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6840322.274154142,
+          "bill_vnd": 361380725143.23126,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 4367183577.597717,
+          "extra_cost_fraction": 0.012232543220758622,
+          "break_even_strike_vnd": 1202.2057007121912
+        }
+      },
+      "developer": {
+        "capex_usd": 3600000.0,
+        "replacement_usd": 0.0,
+        "npv_usd": 515641.1568129498,
+        "irr_fraction": 0.16350432090404016,
+        "min_dscr": 1.1736647871654666,
+        "first_year_revenue_usd": 488566.40308317385
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 654509.4673222015,
+          "irr_fraction": 0.1725501706505888,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1559.4162590401281
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 515641.1568129498,
+          "irr_fraction": 0.16350432090404016,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1612.405367623173
+        },
+        "150 USD/kWp of site and other costs": {
+          "capex_usd": 4320000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": -47926.84487081389,
+          "irr_fraction": 0.1200805253905993,
+          "min_dscr": 0.9741484249840857,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1912.6374490022124
+        },
+        "4 USD/kWp a year of other running costs": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 370634.67202600697,
+          "irr_fraction": 0.1521868190224982,
+          "min_dscr": 1.1236735638634516,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1686.2686747751577
+        },
+        "10% of the solar cost set aside for replacements": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 360000.0,
+          "npv_usd": 416106.7062575901,
+          "irr_fraction": 0.15605412363637639,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1657.3900830717246
+        },
+        "2% of output curtailed": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 444621.33896472,
+          "irr_fraction": 0.15793419960848276,
+          "min_dscr": 1.1482230870046453,
+          "first_year_revenue_usd": 478795.0750215103,
+          "strike_needed_vnd": 1645.3024159420067
+        },
+        "paid only for output left after grid losses": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 353620.39182865084,
+          "irr_fraction": 0.15081120663115963,
+          "min_dscr": 1.1156234707069204,
+          "first_year_revenue_usd": 466274.6245989451,
+          "strike_needed_vnd": 1689.470148946894
+        },
+        "panels lose 2% in the second year": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 463242.8383399814,
+          "irr_fraction": 0.15956481377942966,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1633.3476035457568
+        },
+        "strike grows 5% a year, not 4%": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 762224.7204534011,
+          "irr_fraction": 0.1791571202819407,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1520.6539611147357
+        },
+        "tax holiday, then lower rates to year 15": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 705177.694408589,
+          "irr_fraction": 0.17811833964452767,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1553.485221849836
+        },
+        "depreciation over 20 years, not 15": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 475420.86983902333,
+          "irr_fraction": 0.1599410643249779,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1630.3001628457298
+        },
+        "exchange rate 26,000 VND per USD": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 440524.0417811547,
+          "irr_fraction": 0.15761317482538809,
+          "min_dscr": 1.1467552966107468,
+          "first_year_revenue_usd": 478231.3445564144,
+          "strike_needed_vnd": 1647.2413382397835
+        },
+        "return target 10% a year, not 8% above inflation": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 962710.9224706443,
+          "irr_fraction": 0.16350432090404016,
+          "min_dscr": 1.1736647871654666,
+          "first_year_revenue_usd": 488566.40308317385,
+          "strike_needed_vnd": 1446.5823880930352
+        },
+        "all eleven together: the workbook's basis": {
+          "capex_usd": 4320000.0,
+          "replacement_usd": 360000.0,
+          "npv_usd": 2722.9122413955483,
+          "irr_fraction": 0.10013773727529142,
+          "min_dscr": 0.8429138639853452,
+          "first_year_revenue_usd": 447282.9004662418,
+          "strike_needed_vnd": 1844.4930926747504
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "developer_and_lender": 1612.405367623173,
+        "developer_with_full_debt": 1554.2460091592432,
+        "debt_paid": 1570.043555558472
+      }
+    },
+    "workbook-solar": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 0.0
+      },
+      "solar_made_kwh": 8540135.0,
+      "delivered_kwh": 8536779.8436969,
+      "through_battery_kwh": 0.0,
+      "npv_to_a_self_owner_usd": 3449372.98,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 8536779.843696915,
+        "bill_vnd": 355191154849.5187,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 2619294620.072693,
+        "extra_cost_fraction": 0.007429108546462312,
+        "break_even_strike_vnd": 1510.9281332798787
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 8147272.902484025,
+          "bill_vnd": 355071644512.5677,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 2499784283.121704,
+          "extra_cost_fraction": 0.007090141231052585,
+          "break_even_strike_vnd": 1510.9281332798316
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 8536779.843696915,
+          "bill_vnd": 362459520375.8493,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 5445978810.215759,
+          "extra_cost_fraction": 0.01525426398767165,
+          "break_even_strike_vnd": 1202.7097664533667
+        }
+      },
+      "developer": {
+        "capex_usd": 3600000.0,
+        "replacement_usd": 0.0,
+        "npv_usd": 1396316.8234510445,
+        "irr_fraction": 0.234021490654517,
+        "min_dscr": 1.4891525894211601,
+        "first_year_revenue_usd": 609734.988350921
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1569625.645253627,
+          "irr_fraction": 0.24316105025633905,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1249.613246752876
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1396316.8234510445,
+          "irr_fraction": 0.234021490654517,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1292.072181663303
+        },
+        "150 USD/kWp of site and other costs": {
+          "capex_usd": 4320000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 832748.8217672803,
+          "irr_fraction": 0.1775255835632568,
+          "min_dscr": 1.2370549268638302,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1532.6411352118735
+        },
+        "4 USD/kWp a year of other running costs": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1251310.338664101,
+          "irr_fraction": 0.22231605524397507,
+          "min_dscr": 1.4391613661191451,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1351.2571242769343
+        },
+        "10% of the solar cost set aside for replacements": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 360000.0,
+          "npv_usd": 1296782.3728956855,
+          "irr_fraction": 0.2274024422979641,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1328.1173833333926
+        },
+        "2% of output curtailed": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1307683.492270031,
+          "irr_fraction": 0.22676990880524148,
+          "min_dscr": 1.4574011332152172,
+          "first_year_revenue_usd": 597540.2885839026,
+          "strike_needed_vnd": 1318.4318180237806
+        },
+        "paid only for output left after grid losses": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1194113.54335057,
+          "irr_fraction": 0.21753534733837046,
+          "min_dscr": 1.4167165373484212,
+          "first_year_revenue_usd": 581914.6609427579,
+          "strike_needed_vnd": 1353.8223907460258
+        },
+        "panels lose 2% in the second year": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1330923.2804196286,
+          "irr_fraction": 0.22927001723239201,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1308.8527061086666
+        },
+        "strike grows 5% a year, not 4%": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1704055.1889117626,
+          "irr_fraction": 0.24983724850090547,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1218.553922891756
+        },
+        "tax holiday, then lower rates to year 15": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1746534.3164244234,
+          "irr_fraction": 0.26429855031208865,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1244.8608451981434
+        },
+        "depreciation over 20 years, not 15": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1356096.5364771178,
+          "irr_fraction": 0.23000664684054561,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1306.4108630623157
+        },
+        "exchange rate 26,000 VND per USD": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 1302570.0308557497,
+          "irr_fraction": 0.22635276641045052,
+          "min_dscr": 1.455569318434108,
+          "first_year_revenue_usd": 596836.7482127284,
+          "strike_needed_vnd": 1319.9854311687966
+        },
+        "return target 10% a year, not 8% above inflation": {
+          "capex_usd": 3600000.0,
+          "replacement_usd": 0.0,
+          "npv_usd": 2007457.7861645427,
+          "irr_fraction": 0.234021490654517,
+          "min_dscr": 1.4891525894211601,
+          "first_year_revenue_usd": 609734.988350921,
+          "strike_needed_vnd": 1159.2021017016998
+        },
+        "all eleven together: the workbook's basis": {
+          "capex_usd": 4320000.0,
+          "replacement_usd": 360000.0,
+          "npv_usd": 1188932.5866724262,
+          "irr_fraction": 0.1606379595273199,
+          "min_dscr": 1.0836049593412924,
+          "first_year_revenue_usd": 558212.8291758971,
+          "strike_needed_vnd": 1477.9897905892246
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "developer_and_lender": 1292.072181663303,
+        "developer_with_full_debt": 1245.4704462975878,
+        "debt_paid": 1258.1286512050758
+      }
+    }
+  }
+}
