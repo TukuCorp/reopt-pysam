@@ -152,12 +152,12 @@ def _metrics_from_results(results: dict, fixed_om_usd_per_year: float) -> dict:
     """The deck's five metrics; payback counts the equity paid in year 0."""
     outputs = results["outputs"]
     cumulative = 0.0
-    payback_years: int | None = None
+    payback_years: float | None = None
     for year, cash_usd in enumerate(results["equity_aftertax_return_usd"]):
-        cumulative += cash_usd
-        if cumulative > 0:
-            payback_years = year
+        if year and cumulative + cash_usd >= 0:
+            payback_years = year - 1 - cumulative / cash_usd
             break
+        cumulative += cash_usd
 
     return {
         "project_return_aftertax_irr_fraction": outputs.get("project_return_aftertax_irr_fraction"),
@@ -205,6 +205,8 @@ def _solve_for_target_irr(
         ppa_escalation_rate_fraction=STRIKE_ESCALATION_FRACTION,
         om_escalation_rate_fraction=0.03,
         depreciation_schedule=DEPRECIATION_SCHEDULE,
+        # The deck lists no such charges, and PySAM's are sized for a 100 MW plant.
+        zero_reference_plant_defaults=True,
         one_off_costs_usd_by_year=(
             {bess_replacement_year: bess_replacement_usd} if bess_replacement_year else {}
         ),
@@ -314,6 +316,8 @@ def _run_full_metrics(capex_usd: float, case_id: str) -> dict:
         ppa_escalation_rate_fraction=STRIKE_ESCALATION_FRACTION,
         om_escalation_rate_fraction=0.03,
         depreciation_schedule=DEPRECIATION_SCHEDULE,
+        # The deck lists no such charges, and PySAM's are sized for a 100 MW plant.
+        zero_reference_plant_defaults=True,
         one_off_costs_usd_by_year=(
             {framing["bess_replacement_year"]: framing["bess_replacement_usd"]}
             if framing["bess_replacement_year"]
@@ -364,7 +368,7 @@ def _build_calibration_entry(case_id: str, cal: dict) -> dict:
             "Fixed O&M at 1.5% of installed cost per year; 3% escalation.",
             "Disclosed deal terms: 70% debt / 8.5% VND / 10-yr tenor / 25-yr analysis / vn_sl_15yr depreciation.",
             "Strike 2,000 VND/kWh ($0.0758 USD/kWh) escalating 4%/yr; 18% solar capacity factor (Vietnam south).",
-            "Calibration target: 1-D bisection on installed_cost_usd so the modeled seller IRR matches the deck's stated seller IRR (Case 5: 16.9%; Case 6: 26.9%) within ±0.5pp.",
+            "Calibration target: 1-D bisection on installed_cost_usd so the modeled seller IRR matches the deck's stated seller IRR (Case 5: 16.9%; Case 6: 26.9%) within ±0.05pp.",
         ],
     }
     if cal["solved"]:
@@ -420,8 +424,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tol",
         type=float,
-        default=0.005,
-        help="Convergence tolerance on IRR (default: 0.005 = 0.5pp).",
+        default=0.0005,
+        help="Convergence tolerance on IRR (default: 0.0005 = 0.05pp).",
     )
     parser.add_argument(
         "--max-iter",
