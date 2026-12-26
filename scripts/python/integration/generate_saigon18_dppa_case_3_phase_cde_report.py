@@ -187,12 +187,12 @@ def build_phase_cde_html() -> str:
   <div class="technical-frame" style="margin-top:18px;">
     <table>
       <tr><th>Formula</th><th>Expression</th></tr>
-      <tr><td>Matched quantity</td><td><code>min(annual_load_kwh, annual_gen_kwh)</code></td></tr>
-      <tr><td>Shortfall quantity</td><td><code>max(0, annual_load_kwh − matched_kwh)</code></td></tr>
+      <tr><td>Matched quantity</td><td><code>sum over hours of min(load_kwh, delivered_kwh)</code></td></tr>
+      <tr><td>Shortfall quantity</td><td><code>annual_load_kwh − matched_kwh</code></td></tr>
       <tr><td>EVN matched payment</td><td><code>matched_kwh × CFMP × KPP ({DEFAULT_KPP})</code></td></tr>
       <tr><td>DPPA charge</td><td><code>matched_kwh × {DEFAULT_DPPA_ADDER} VND/kWh</code></td></tr>
       <tr><td>CfD payment</td><td><code>matched_kwh × (strike − FMP)</code></td></tr>
-      <tr><td>Shortfall payment</td><td><code>shortfall_kwh × weighted_EVN_tariff</code></td></tr>
+      <tr><td>Shortfall payment</td><td><code>sum over hours of shortfall_kwh × EVN tariff</code></td></tr>
       <tr><td>Blended cost</td><td><code>total_payment / annual_load_kwh</code></td></tr>
     </table>
   </div>

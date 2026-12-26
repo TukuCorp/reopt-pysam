@@ -53,7 +53,8 @@ and [Decision 2946][d2946], and the [consolidated Decree 58][vbhn52]:
   Law, more than the solar, wind and biomass listed. It does not mention the 10 MW minimum
   for grid DPPAs; Decree 57 itself was not read.
 - Other copies of the old ceilings: `vn_deal_defaults_2026.json`, the tariff file (which
-  the Samsung model reads) and the 1,012 default in `procurement.py` and `settlement.py`.
+  the Samsung model reads), the 1,012 default in `procurement.py` and `settlement.py`, and
+  1,149.86 in `scripts/python/reopt/dppa_settlement.py` and `generate_cross_project_dashboard.py`.
 - `regimes`: the Decision 963 hours match. The decision is in force from 2026-04-22
   (Art. 3), but bills changed only [from 2026-11-01][hours], with the Decision 2892 prices.
 
