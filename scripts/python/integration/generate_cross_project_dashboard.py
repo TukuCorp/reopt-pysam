@@ -126,14 +126,9 @@ def main():
     nt_contracted_strike_c_kwh = 5.500
     nt_strike_headroom_c_kwh = nt_contracted_strike_c_kwh - nt_min_viable_strike_c_kwh
 
-    # Saigon18 private-wire ceiling headroom
-    s18_strike_vnd = sett_d["strike_price_vnd_per_kwh"]
-    s18_ceiling_vnd = sett_d["private_wire_south_ceiling_vnd_per_kwh"]
-    s18_headroom_vnd = s18_ceiling_vnd - s18_strike_vnd
-
     # Sweep for strike sensitivity comparison
     nt_strikes = [3.5, 4.0, 4.273, 5.0, 5.500, 6.0, 7.0, 7.394]
-    s18_strikes_vnd = [800, 900, 1000, 1100, 1149.86]
+    s18_strikes_vnd = [800, 900, 1000, 1100, 1200]
 
     # ── Build HTML ────────────────────────────────────────────────────────────
     out_path = Path(args.output)
@@ -223,7 +218,6 @@ def main():
         <div class="row-item"><span>CAPEX / kW</span><strong>${s18_capex_per_kw:,.0f}/kW</strong></div>
         <div class="row-item"><span>Year-1 solar generation</span><strong>{s18_gen_gwh:.1f} GWh</strong></div>
         <div class="row-item"><span>Contract type</span><strong>Private-wire @ 1,100 VND/kWh</strong></div>
-        <div class="row-item"><span>Strike vs ceiling</span><strong>1,100 / 1,149.86 VND/kWh ({s18_headroom_vnd:.2f} VND/kWh headroom)</strong></div>
         <div class="row-item"><span>DPPA revenue yr1</span><strong>{fmt_money(s18_settlement_yr1)}</strong></div>
         <div class="row-item"><span>Unlevered IRR (Scenario A)</span><strong>{fmt_pct(s18_unlevered_irr * 100)}</strong></div>
         <div class="row-item"><span>Equity IRR (Scenario A)</span><strong>{fmt_pct(s18_eq_irr_a * 100)}</strong></div>
@@ -281,8 +275,7 @@ def main():
       <div style="margin-top:8px;font-size:13px;">
         <div class="row-item"><span>Settlement formula</span><strong>strike × matched kWh (fixed revenue)</strong></div>
         <div class="row-item"><span>FMP exposure</span><strong>None — developer receives P_C regardless of spot</strong></div>
-        <div class="row-item"><span>Price ceiling (south)</span><strong>1,149.86 VND/kWh</strong></div>
-        <div class="row-item"><span>Strike headroom to ceiling</span><strong>{s18_headroom_vnd:.2f} VND/kWh ({s18_headroom_vnd/s18_ceiling_vnd*100:.1f}%)</strong></div>
+        <div class="row-item"><span>Contract price limit</span><strong>None — negotiated freely (Decree 243/2026)</strong></div>
         <div class="row-item"><span>Curtailment risk</span><strong>Low — private wire; no grid congestion</strong></div>
         <div class="row-item"><span>Regulatory basis</span><strong>Decree 57/2025 (export cap) + Decree 146/2025 (capacity charge)</strong></div>
         <div class="row-item"><span>Demand charge savings (pilot)</span><strong>{fmt_money(s18_demand_savings)}/yr @ 60k VND/kW-mo</strong></div>
@@ -323,18 +316,15 @@ def main():
 
   <h2>Saigon18 Private-Wire Strike Sensitivity</h2>
   <div class="callout">
-    Saigon18 is constrained to ≤ 1,149.86 VND/kWh (south private-wire ceiling). Current assumption: 1,100 VND/kWh.
-    The ceiling provides <strong>{s18_headroom_vnd:.2f} VND/kWh of remaining negotiation headroom</strong>.
+    Current assumption: 1,100 VND/kWh. Since Decree 243/2026 a private-wire price is negotiated freely; the ceiling limits only surplus sold to EVN.
   </div>
   <!-- Settlement NPV column uses a rough 20yr NPV factor at 8% discount with 5% escalation -->
   <table style="margin-top:12px;">
-    <tr><th>Strike (VND/kWh)</th><th>vs. ceiling</th><th>Year-1 DPPA revenue</th><th>Settlement NPV (20yr @ 8%)</th><th>Status</th></tr>
+    <tr><th>Strike (VND/kWh)</th><th>Year-1 DPPA revenue</th><th>Settlement NPV (20yr @ 8%)</th></tr>
     {"".join(
         f'<tr><td>{"→ " if s == 1100 else ""}<strong>{s:,.2f}</strong></td>'
-        f'<td>{s - s18_ceiling_vnd:+.2f} VND/kWh</td>'
         f'<td>{fmt_money(s * 65226 * 1000 / 26000)}</td>'
-        f'<td>{fmt_money(s * 65226 * 1000 / 26000 * 10.675)}</td>'
-        f'<td class="{"good" if s <= s18_ceiling_vnd else "warn"}">{"≤ CEILING ✓" if s <= s18_ceiling_vnd else "ABOVE CEILING ✗"}</td></tr>'
+        f'<td>{fmt_money(s * 65226 * 1000 / 26000 * 10.675)}</td></tr>'
         for s in s18_strikes_vnd
     )}
   </table>
