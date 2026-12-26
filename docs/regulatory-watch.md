@@ -23,10 +23,15 @@ fails; the test jobs do not.
 
 Reviewed 2026-12-26, against the signed texts of [Decree 243][d243], [Decision 963][d963]
 and [Decision 2946][d2946], and the [consolidated Decree 58][vbhn52]:
-- `export_rules`, rules: the 50% surplus cap, the agreement to go above it until
-  2030-12-31, the sale of battery output, the price rule and the licence match
-  Decree 58 Art. 14 as amended. The 50% is taken from output calculated from
+- `export_rules`, own-use rooftop solar (Decree 58 Art. 14 as amended): the 50% surplus
+  cap, the agreement to go above it until 2030-12-31, the sale of battery output, the
+  price rule and the licence match. The 50% is taken from output calculated from
   irradiance (Art. 14(3)), not from metered generation as the file's note says.
+- `export_rules`, private-wire DPPAs (Decree 57 Art. 6 as amended by Decree 243 Art. 1(6)):
+  the parties now negotiate the contract price freely. The ceiling prices limit only the
+  surplus sold to EVN, so the file's note that they limit the contract price is out of
+  date. Rooftop surplus is capped at 50% of actual output, and this article gives no
+  agreement to go above it.
 - `export_rules`, ceiling prices: Decision 2946 changed them from 2026-11-05. The
   file's Central values never matched [Decision 988][d988] either. VND/kWh, before VAT,
   North / Central / South:
@@ -42,12 +47,16 @@ and [Decision 2946][d2946], and the [consolidated Decree 58][vbhn52]:
   844.8 VND/kWh in letter 205 of 2026-01-16, which applies to 2026. This comes from a
   [newspaper report][tn844]; the letter itself was not found. The file, `market_prices`
   and several code defaults still use 671.
-- `export_rules`, not confirmed: the rule that 5% of output comes from the battery
-  is not in Decision 2946, which asks only for 10% of capacity and 2 hours. The 10 MW
-  minimum for grid DPPAs was not found in the pages read. Decree 243 allows every
-  renewable source, more than the solar, wind and biomass listed.
-- `regimes`: the Decision 963 hours match. The decision is in force from 2026-04-22,
-  but bills used them only [from 2026-11-01][hours], with the Decision 2892 prices.
+- `export_rules`, battery conditions: Decision 988 listed 10% of capacity, 2 hours and a
+  charging share of 5% of the plant's output. Decision 2946 keeps only the first two; the
+  file still has the 5%.
+- `export_rules`, eligibility: Decree 243 allows every renewable source in the Electricity
+  Law, more than the solar, wind and biomass listed. It does not mention the 10 MW minimum
+  for grid DPPAs; Decree 57 itself was not read.
+- Other copies of the old ceilings: `vn_deal_defaults_2026.json`, the tariff file (which
+  the Samsung model reads) and the 1,012 default in `procurement.py` and `settlement.py`.
+- `regimes`: the Decision 963 hours match. The decision is in force from 2026-04-22
+  (Art. 3), but bills changed only [from 2026-11-01][hours], with the Decision 2892 prices.
 
 [d243]: https://moit.gov.vn/upload/2005517/20260630/243_2026_ND-CP_26062026-signed_c54c4.pdf
 [d963]: https://moit.gov.vn/upload/2005517/20260423/1_QD-BCT_2026_963_30f7a.pdf

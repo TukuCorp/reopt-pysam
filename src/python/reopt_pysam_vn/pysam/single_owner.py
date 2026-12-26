@@ -202,6 +202,7 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
     system_model.Plant.system_capacity = float(inputs.system_capacity_kw)
     system_model.Lifetime.analysis_period = int(inputs.analysis_years)
     system_model.Lifetime.system_use_lifetime_output = 0
+    # No effect on results: SAM's finance model takes panel wear from SystemOutput.degradation.
     system_model.Lifetime.generic_degradation = [0.5]
 
     _configure_financial_model(financial_model, inputs)
