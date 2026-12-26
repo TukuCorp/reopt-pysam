@@ -1,0 +1,40 @@
+{
+  "task": "a corrected Case 3 draft",
+  "claims": [
+    {
+      "id": "report-matches-data",
+      "claim": "the report is exactly what its data says, quotes only real old values, its headline follows the numbers, and the debt cut and workbook items work",
+      "run": "python -m pytest -q -p no:cacheprovider tests/python/integration/test_case_3_corrected.py",
+      "expect_output": "14 passed"
+    },
+    {
+      "id": "data-matches-solve",
+      "claim": "running the analysis again on the saved solves gives the tracked results",
+      "run": "PYTHONPATH='src/python;scripts/python;.' python scripts/python/integration/analyze_saigon18_case_3_corrected.py --out reports/verify-case-3.json && python -c \"import json; a, b = (json.load(open('reports/' + n, encoding='utf-8')) for n in ('verify-case-3.json', '2026-12-26-dppa-case-3-corrected.json')); assert a == b, 'results differ'; print('same results')\"",
+      "expect_output": "same results"
+    },
+    {
+      "id": "solves-optimal",
+      "claim": "all three solves are optimal",
+      "run": "grep -lE '\"status\": ?\"optimal\"' artifacts/results/saigon18/2026-12-26_*_results.json | wc -l",
+      "expect_output": "^\\s*3$"
+    },
+    {
+      "id": "published-files-kept",
+      "claim": "the published report and decks are unchanged since main, and no data or golden file changed",
+      "run": "test -z \"$(git diff --name-only --diff-filter=MD origin/main...HEAD -- reports/archive data tests/baselines tests/fixtures examples legacy)\""
+    },
+    {
+      "id": "lint-and-types",
+      "claim": "ruff and mypy pass as in CI",
+      "run": "python -m ruff check src scripts tests && python -m mypy src/python/reopt_pysam_vn/analysis src/python/reopt_pysam_vn/webapp",
+      "expect_output": "no issues found"
+    },
+    {
+      "id": "ci-green",
+      "claim": "the portable suite passes in CI on both Python versions for this exact commit",
+      "run": "gh run list --commit $(git rev-parse HEAD) --json conclusion --jq '.[].conclusion'",
+      "expect_output": "^success"
+    }
+  ]
+}
