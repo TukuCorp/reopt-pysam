@@ -130,7 +130,7 @@ def headline(data: dict) -> str:
     return "\n\n".join([
         lead,
         table(("Strike, VND/kWh", "Buyer saves below", "Developer and lender need, base case", "Developer and lender need, workbook's basis", "Can all agree?"), rows),
-        f"The base case corrects April's errors and takes panel wear and the battery's replacement cost from the project workbook; its other assumptions are April's. The workbook's basis adds eleven more of the workbook's assumptions, listed under \"What moves the answer\". Debt is 70%, or less where the lender's test (debt cover {data['target_dscr']}) needs it.",
+        f"The base case corrects April's errors and takes panel wear, insurance, running-cost growth and the battery's costs from the project workbook. The workbook's basis adds eleven more of the workbook's assumptions, listed under \"What moves the answer\". Debt is 70%, or less where the lender's test (debt cover {data['target_dscr']}) needs it.",
         now,
     ])
 

@@ -151,3 +151,26 @@ def test_panel_wear_is_counted_once(report_data, scenario):
 def test_every_plant_stays_inside_the_april_limits(report_data, scenario):
     assert report_data["cases"]["corrected"]["sizes"]["bess_kwh"] == scenario["ElectricStorage"]["min_kwh"]
     assert {case["sizes"]["pv_kw"] for case in report_data["cases"].values()} == {scenario["PV"]["max_kw"]}
+
+
+def test_the_strikes_needed_use_the_lender_test_and_the_whole_workbook(extracted, monkeypatch):
+    analyze = _script("analyze_saigon18_case_3_corrected")
+    asked = []
+    monkeypatch.setattr(analyze, "npv_with_safe_debt", lambda pv, bess, sun, strike, **changes: asked.append(changes) or len(asked))
+    monkeypatch.setattr(analyze, "find_strike", lambda margin: margin(1_800.0))
+    solar = [0.0 if hour % 24 < 6 or hour % 24 > 17 else 2_000.0 for hour in range(8760)]
+    solved = {
+        "PV": {
+            "size_kw": 4_800.0,
+            "year_one_energy_produced_kwh": 1.04 * sum(solar),
+            "annual_energy_produced_kwh": sum(solar),
+            "electric_to_load_series_kw": solar,
+        },
+        "Financial": {"npv": 0.0},
+    }
+    case = analyze.analyze_case(solved, extracted, 1_800.0)
+    load = analyze.load_saigon18_load_series(extracted)
+    assert case["delivered_kwh"] == pytest.approx(sum(min(1.04 * kw, used) for kw, used in zip(solar, load)))
+    whole = case["developer_sensitivities"][analyze.ALL_WORKBOOK]["strike_needed_vnd"]
+    assert asked[whole - 1] == analyze.WORKBOOK_BASIS
+    assert asked[case["developer_strike_needed_vnd"]["developer_and_lender"] - 1] == {}

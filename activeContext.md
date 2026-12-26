@@ -22,7 +22,7 @@ Goal: fix every known bug that moves a number, each with its own commit and test
 **Open, no fix made**
 - Case 3 phase F still includes PySAM's default construction financing, sized for a plant of about 100 MW. `zero_reference_plant_defaults=True` also removes ordinary costs such as insurance and debt fees.
 - `analyze_saigon18_dppa_case_3_phase_e.py` still settles on yearly averages and on CFMP. Do not quote its comparison.
-- The workbook also cuts the settled volume by about 4.6% for losses. The code does not; it would move the buyer from about 0.67 to 0.64 billion VND a year.
+- The workbook also cuts the settled volume by about 4.6% for losses. The April scripts do not; it would move their buyer from about 0.67 to 0.64 billion VND a year. The corrected Case 3 shows it as a sensitivity.
 - `build_saigon18_dppa_case_3_phase_c.py`: prices the battery's energy capacity at $0/kWh, and mixes VND energy prices with USD equipment costs. Needs a new solve.
 - `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
 - `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.

@@ -5,7 +5,7 @@
       "id": "report-matches-data",
       "claim": "the report is exactly what its data says, quotes only real old values, its headline follows the numbers, and the debt cut and workbook items work",
       "run": "python -m pytest -q -p no:cacheprovider tests/python/integration/test_case_3_corrected.py",
-      "expect_output": "13 passed"
+      "expect_output": "14 passed"
     },
     {
       "id": "data-matches-solve",

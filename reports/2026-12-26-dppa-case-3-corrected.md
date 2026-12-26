@@ -10,7 +10,7 @@
 | Cheapest plant | 1,530 | 1,610 | 1,840 | No |
 | Cheapest plant, workbook's sunnier profile | 1,510 | 1,290 | 1,480 | Yes |
 
-The base case corrects April's errors and takes panel wear and the battery's replacement cost from the project workbook; its other assumptions are April's. The workbook's basis adds eleven more of the workbook's assumptions, listed under "What moves the answer". Debt is 70%, or less where the lender's test (debt cover 1.3) needs it.
+The base case corrects April's errors and takes panel wear, insurance, running-cost growth and the battery's costs from the project workbook. The workbook's basis adds eleven more of the workbook's assumptions, listed under "What moves the answer". Debt is 70%, or less where the lender's test (debt cover 1.3) needs it.
 
 On EVN's prices since 1 November 2026 the buyer's limit drops to 1,200 to 1,280. Then no plant works on either basis; the closest misses by about 90 VND/kWh.
 
