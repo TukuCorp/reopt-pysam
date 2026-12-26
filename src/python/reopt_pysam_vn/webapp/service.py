@@ -134,9 +134,15 @@ def run_analysis(
 
 
 def _active_policy_files() -> dict[str, str]:
-    """Versioned Vietnam data files in force, so a policy update misses the old solve cache."""
-    manifest = json.loads(Path(DEFAULT_MANIFEST).read_text(encoding="utf-8"))
-    return {key: name for key, name in manifest.items() if key != "_meta"}
+    """Contents of the Vietnam data files in force, hashed, so any policy change misses the old solve cache."""
+    path = Path(DEFAULT_MANIFEST)
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        # Read as text: a Windows checkout has other line endings.
+        key: f"{name}:{hashlib.sha256((path.parent / name).read_text(encoding='utf-8').encode('utf-8')).hexdigest()}"
+        for key, name in manifest.items()
+        if key != "_meta"
+    }
 
 
 def solve_relevant_hash(deal_config: dict[str, Any]) -> str:

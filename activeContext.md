@@ -36,7 +36,6 @@ Goal: let the owner take or leave each bug fix that moves a number. Each fix has
 - `build_saigon18_dppa_case_3_phase_c.py`: prices the battery's energy capacity at $0/kWh, and mixes VND energy prices with USD equipment costs. Needs a new solve.
 - `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
 - `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.
-- `webapp/service.py`: the solve cache does not notice a policy file edited in place.
 - `single_owner.py`: the 0.5% yearly wear setting has no effect in PySAM. Fixing it moves golden results.
 - `sweep_56.py`: runs 44 scenarios. The deck says 56, but its own 12 strikes by 4 volumes make 48.
 - `5cd052e` commit message: PV output was not blank before the fix; the other five columns were.

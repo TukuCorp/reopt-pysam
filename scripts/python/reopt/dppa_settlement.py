@@ -31,6 +31,7 @@ DEFAULT_ESCALATION = 0.05
 DEFAULT_DISCOUNT_RATE = 0.08
 DEFAULT_CONTRACT_TYPE = "private_wire"
 DEFAULT_DELIVERY_FACTOR = 0.98
+# Decision 988 ceiling, kept for comparison. Since Decree 243/2026 it limits only surplus sold to EVN.
 PRIVATE_WIRE_SOUTH_CEILING_VND_PER_KWH = 1_149.86
 
 
@@ -123,7 +124,7 @@ def compute_dppa_annual_revenue(
       private_wire  — developer sells directly to factory at strike price;
                       no FMP exposure. Revenue = strike × net_delivery_kwh
                       per hour (all hours with non-zero delivery settle).
-                      Strike must be ≤ PRIVATE_WIRE_SOUTH_CEILING_VND_PER_KWH.
+                      The parties negotiate the strike freely (Decree 243/2026).
       grid_connected — CfD differential: revenue = max(0, strike − FMP) ×
                       net_delivery_kwh. Settles only in hours when FMP < strike.
     """
@@ -133,18 +134,6 @@ def compute_dppa_annual_revenue(
     if contract_type not in {"private_wire", "grid_connected"}:
         raise ValueError(
             f"contract_type must be 'private_wire' or 'grid_connected', got {contract_type}"
-        )
-
-    if (
-        contract_type == "private_wire"
-        and strike_price_vnd_per_kwh > PRIVATE_WIRE_SOUTH_CEILING_VND_PER_KWH
-    ):
-        warnings.warn(
-            f"Strike price {strike_price_vnd_per_kwh:.2f} VND/kWh exceeds the documented "
-            f"south private-wire ceiling {PRIVATE_WIRE_SOUTH_CEILING_VND_PER_KWH:.2f} VND/kWh. "
-            "This run should be interpreted as grid-connected DPPA economics unless legal "
-            "confirmation says otherwise.",
-            stacklevel=2,
         )
 
     total_settlement_vnd = 0.0
