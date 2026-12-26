@@ -63,11 +63,57 @@ def price_chart(rows: list[tuple[str, float]]) -> str:
     bars = ", ".join(str(int(round(value, -1))) for _, value in rows)
     return (
         "```mermaid\nxychart-beta\n"
-        '    title "Contract strike, VND/kWh"\n'
+        "    title \"Contract strike within April's size limits, VND/kWh\"\n"
         f"    x-axis [{axis}]\n"
         f"    y-axis 0 --> {int(top // 500 + 1) * 500}\n"
         f"    bar [{bars}]\n```"
     )
+
+
+TODAY = "today's EVN prices and hours, strike 5% below them"
+SITE_COSTS = "150 USD/kWp of site and other costs (workbook)"
+
+
+def limits(case: dict) -> tuple[float, float, float]:
+    """The most the buyer can pay, then the least the developer and a lender need."""
+    needed = case["developer_strike_needed_vnd"]
+    return case["buyer"]["break_even_strike_vnd"], needed["positive_npv"], needed["lender_target"]
+
+
+def headline(data: dict) -> str:
+    cases = data["cases"]
+    buyer, developer, lender = limits(cases["corrected"])
+    lines = [
+        f"**Within April's size limits, {'no strike works' if buyer < developer else 'some strikes work'} for both sides.** "
+        f"The buyer saves only below {rounded(buyer)} VND/kWh. The developer needs at least {rounded(developer)} "
+        f"to earn its 8% real return, and {rounded(lender)} to meet a lender's usual debt cover of {data['target_dscr']}."
+    ]
+    for name, label in (("no-minimum", "The cheapest plant"), ("workbook-solar", "The cheapest plant with the workbook's sunnier profile")):
+        if "developer" not in cases[name]:
+            continue
+        buyer, developer, lender = limits(cases[name])
+        battery = "a battery" if cases[name]["sizes"]["bess_kwh"] >= 1 else "no battery"
+        outcome = (
+            f"no strike works: the buyer's limit is {rounded(buyer)} and the developer needs {rounded(developer)}"
+            if buyer < developer
+            else f"strikes from {rounded(developer)} to {rounded(buyer)} work for both"
+            + (f", but a lender needs {rounded(lender)}" if buyer < lender else ", and for a lender from " + rounded(lender))
+        )
+        if name == "workbook-solar" and buyer >= developer:
+            with_costs = cases[name]["developer_sensitivities"][SITE_COSTS]["strike_needed_vnd"]
+            outcome += (
+                f". Add the workbook's site costs too and the developer needs {rounded(with_costs)}, "
+                f"so {'no strike works' if buyer < with_costs else 'some strikes still work'}"
+            )
+        lines.append(f"- **{label}** has {battery}, and {outcome}.")
+    built = [case for case in cases.values() if "developer" in case]
+    today = [case["buyer_sensitivities"][TODAY]["break_even_strike_vnd"] for case in built]
+    works = any(limit >= limits(case)[1] for limit, case in zip(today, built))
+    lines.append(
+        f"- **At EVN's prices since 1 November 2026**, the buyer's limit drops to {rounded(min(today))} to {rounded(max(today))}, "
+        f"and {'some strikes still work' if works else 'no strike works for any of these plants'}."
+    )
+    return lines[0] + "\n\n" + "\n".join(lines[1:])
 
 
 def render(data: dict) -> str:
@@ -76,17 +122,6 @@ def render(data: dict) -> str:
     strike = data["strike_vnd_per_kwh"]
     limit = buyer["break_even_strike_vnd"]
     sizes = case["sizes"]
-    no_deal = limit < needed["positive_npv"]
-
-    headline = (
-        "**No strike works for both sides.** "
-        if no_deal
-        else "**Some strikes work for both sides.** "
-    ) + (
-        f"The buyer saves only below {rounded(limit)} VND/kWh. "
-        f"The developer needs at least {rounded(needed['positive_npv'])} to earn its 8% real return, "
-        f"and {rounded(needed['lender_target'])} to meet a lender's usual debt cover of {data['target_dscr']}."
-    )
 
     results = table(
         (f"At a strike of {vnd(strike)} VND/kWh (5% below EVN)", "Result", "Pass?"),
@@ -105,7 +140,7 @@ def render(data: dict) -> str:
             ("Price paid to the developer, VND/kWh", PUBLISHED["developer_price"], vnd(strike), "The grid charge goes to EVN, not to the developer"),
             ("Energy delivered a year", PUBLISHED["matched"], f"{case['delivered_kwh'] / 1e6:.2f} GWh", "Counts what reaches the factory, including through the battery"),
             ("Buyer pays more than EVN, a year", PUBLISHED["buyer_extra"], dearer(buyer["extra_cost_vnd"]), "Settled hour by hour instead of on yearly averages"),
-            ("Developer NPV", PUBLISHED["npv"], usd_m(developer["npv_usd"]), "Battery energy is paid for; charges meant for a 100 MW plant removed; full battery cost and panel wear added"),
+            ("Developer NPV", PUBLISHED["npv"], usd_m(developer["npv_usd"]), "Battery energy is paid for; charges meant for a 100 MW plant removed; smaller battery, charged in full; panel wear added"),
             ("Lowest debt cover", PUBLISHED["dscr"], f"{developer['min_dscr']:.2f}", "Same reasons"),
             ("Strike the developer needs to cover its debt", PUBLISHED["strike_needed"], f"{rounded(needed['debt_paid'])} VND/kWh", "Same reasons"),
         ],
@@ -119,11 +154,11 @@ def render(data: dict) -> str:
     def plant_row(label: str, name: str) -> tuple[str, ...]:
         other = data["cases"][name]
         if "developer" not in other:
-            return (label, "none", "none", "—", "—", "—")
-        return (label, *plant(name), usd_m(other["developer"]["npv_usd"]), rounded(other["buyer"]["break_even_strike_vnd"]), rounded(other["developer_strike_needed_vnd"]["positive_npv"]))
+            return (label, "none", "none", "—", "—", "—", "—")
+        return (label, *plant(name), usd_m(other["developer"]["npv_usd"]), *map(rounded, limits(other)))
 
     plants = table(
-        ("Case", "Solar", "Battery", "Developer NPV", "Buyer saves below", "Developer needs"),
+        ("Case", "Solar", "Battery", "Developer NPV", "Buyer saves below", "Developer needs", "Lender needs"),
         [
             plant_row("Corrected, April's size limits", "corrected"),
             plant_row("No minimum size", "no-minimum"),
@@ -132,21 +167,25 @@ def render(data: dict) -> str:
     )
 
     moves = table(
-        ("Change", "Developer NPV", "Lowest debt cover"),
-        [("As above", usd_m(developer["npv_usd"]), f"{developer['min_dscr']:.2f}")]
-        + [(name[0].upper() + name[1:], usd_m(v["npv_usd"]), f"{v['min_dscr']:.2f}") for name, v in case["developer_sensitivities"].items()],
+        ("Change", "Developer NPV", "Lowest debt cover", "Developer needs, VND/kWh"),
+        [("As above", usd_m(developer["npv_usd"]), f"{developer['min_dscr']:.2f}", rounded(needed["positive_npv"]))]
+        + [(name[0].upper() + name[1:], usd_m(v["npv_usd"]), f"{v['min_dscr']:.2f}", rounded(v["strike_needed_vnd"])) for name, v in case["developer_sensitivities"].items()],
     )
     buyer_moves = table(
         ("Change", "Buyer's yearly bill against EVN", "Buyer saves below, VND/kWh"),
         [("As above", dearer(buyer["extra_cost_vnd"]), rounded(limit))]
         + [(name[0].upper() + name[1:], dearer(v["extra_cost_vnd"]), rounded(v["break_even_strike_vnd"])) for name, v in case["buyer_sensitivities"].items()],
     )
+    battery_note = (
+        "The battery stays at the smallest size allowed, and drops out when it may."
+        if sizes["bess_kwh"] < 1_651 and data["cases"]["no-minimum"]["sizes"]["bess_kwh"] < 1
+        else ""
+    )
     chart = price_chart(
         [
             ("Buyer saves below", limit),
             ("Case strike", strike),
             ("Developer NPV 0", needed["positive_npv"]),
-            ("Debt paid", needed["debt_paid"]),
             ("Lender target", needed["lender_target"]),
         ]
     )
@@ -155,11 +194,11 @@ def render(data: dict) -> str:
 
 26 Dec 2026. Draft to replace [the report of 21 Apr 2026](archive/2026-04/{Path(PUBLISHED_REPORT).name}), whose numbers are wrong. Not final: the assumptions at the end need confirming.
 
-{headline}
+{headline(data)}
 
 {chart}
 
-The plant is {vnd(sizes['pv_kw'])} kWp of solar with a {vnd(sizes['bess_kw'])} kW / {vnd(sizes['bess_kwh'])} kWh battery. It delivers {case['delivered_kwh'] / 1e6:.2f} GWh a year, {case['delivered_kwh'] / buyer['load_kwh']:.1%} of the factory's use.
+This plant is {vnd(sizes['pv_kw'])} kWp of solar with a {vnd(sizes['bess_kw'])} kW / {vnd(sizes['bess_kwh'])} kWh battery. It delivers {case['delivered_kwh'] / 1e6:.2f} GWh a year, {case['delivered_kwh'] / buyer['load_kwh']:.1%} of the factory's use.
 
 {results}
 
@@ -175,7 +214,7 @@ The April case forced a battery and a minimum amount of solar. These runs drop t
 
 {plants}
 
-Sizes are chosen to lower the cost of a factory that owns the plant itself, before any contract. Prices are in VND/kWh.
+Sizes are chosen to lower the cost of a factory that owns the plant itself, before any contract. Solar always goes to its upper limit, so a larger plant may be cheaper still. {battery_note} Prices are in VND/kWh.
 
 ## What moves the answer
 

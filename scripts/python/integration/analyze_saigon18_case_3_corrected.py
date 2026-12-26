@@ -173,6 +173,12 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
     def developer(at_strike: float, **changes) -> dict:
         return screen_developer(pv_kw, bess_kwh, delivered, at_strike, **changes)
 
+    def needed(**changes) -> float:
+        return find_strike(lambda s: developer(s, **changes)["npv_usd"] >= 0.0)
+
+    def changed(**changes) -> dict:
+        return {**developer(strike, **changes), "strike_needed_vnd": needed(**changes)}
+
     def pays_debt(at_strike: float, ratio: float) -> bool:
         return (developer(at_strike)["min_dscr"] or 0.0) >= ratio
 
@@ -186,13 +192,13 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
         "buyer_sensitivities": buyer_sensitivities(delivered, extracted, strike),
         "developer": developer(strike),
         "developer_sensitivities": {
-            "no panel wear (April case)": developer(strike, panel_wear=0.0),
-            "exchange rate 26,000 VND per USD (workbook)": developer(strike, exchange_rate=26_000.0),
-            "battery replacement at 175 USD/kWh (April case)": developer(strike, replacement_usd_per_kwh=175.0),
-            "150 USD/kWp of site and other costs (workbook)": developer(strike, other_capex_usd_per_kw=150.0),
+            "no panel wear (April case)": changed(panel_wear=0.0),
+            "exchange rate 26,000 VND per USD (workbook)": changed(exchange_rate=26_000.0),
+            "battery replacement at 175 USD/kWh (April case)": changed(replacement_usd_per_kwh=175.0),
+            "150 USD/kWp of site and other costs (workbook)": changed(other_capex_usd_per_kw=150.0),
         },
         "developer_strike_needed_vnd": {
-            "positive_npv": find_strike(lambda s: developer(s)["npv_usd"] >= 0.0),
+            "positive_npv": needed(),
             "debt_paid": find_strike(lambda s: pays_debt(s, 1.0)),
             "lender_target": find_strike(lambda s: pays_debt(s, TARGET_DSCR)),
         },

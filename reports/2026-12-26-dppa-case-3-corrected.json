@@ -1,0 +1,308 @@
+{
+  "published_report": "reports/archive/2026-04/2026-04-21-dppa-case-3-final.html",
+  "exchange_rate_vnd_per_usd": 25450.0,
+  "evn_average_vnd_per_kwh": 1913.4239987259264,
+  "strike_vnd_per_kwh": 1817.7527987896299,
+  "grid_charge_vnd_per_kwh": 523.34,
+  "loss_factor": 1.027263,
+  "target_dscr": 1.3,
+  "cases": {
+    "corrected": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 1650.0
+      },
+      "solar_made_kwh": 6568336.56,
+      "delivered_kwh": 6485257.87,
+      "through_battery_kwh": 761837.359,
+      "npv_to_a_self_owner_usd": 1982571.1,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 6485257.869999997,
+        "bill_vnd": 353324443004.4623,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 752582775.0162964,
+        "extra_cost_fraction": 0.002134551448679234,
+        "break_even_strike_vnd": 1701.7076406629728
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6189355.550604243,
+          "bill_vnd": 353290104973.0176,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 718244743.5715942,
+          "extra_cost_fraction": 0.002037158447937894,
+          "break_even_strike_vnd": 1701.7076406630338
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6485257.869999997,
+          "bill_vnd": 360637077010.4414,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 3623535444.8078613,
+          "extra_cost_fraction": 0.010149574240005989,
+          "break_even_strike_vnd": 1281.9185389259362
+        }
+      },
+      "developer": {
+        "capex_usd": 3930000.0,
+        "battery_replacement_usd": 198000.0,
+        "npv_usd": -11408.430253339466,
+        "npv_at_10pct_usd": 369356.0321922989,
+        "irr_fraction": 0.12238209539291574,
+        "min_dscr": 1.0047880881153863,
+        "first_year_revenue_usd": 463206.1156803526
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3930000.0,
+          "battery_replacement_usd": 198000.0,
+          "npv_usd": 120251.5658007348,
+          "npv_at_10pct_usd": 540026.6070883577,
+          "irr_fraction": 0.1315223646768607,
+          "min_dscr": 1.0047880881153863,
+          "first_year_revenue_usd": 463206.1156803526,
+          "strike_needed_vnd": 1756.8359375
+        },
+        "exchange rate 26,000 VND per USD (workbook)": {
+          "capex_usd": 3930000.0,
+          "battery_replacement_usd": 198000.0,
+          "npv_usd": -82626.39951077313,
+          "npv_at_10pct_usd": 284870.04848800664,
+          "irr_fraction": 0.11727446128648426,
+          "min_dscr": 0.9814176899208227,
+          "first_year_revenue_usd": 453407.5247717298,
+          "strike_needed_vnd": 1864.2578125
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3930000.0,
+          "battery_replacement_usd": 288750.0,
+          "npv_usd": -38679.87863965612,
+          "npv_at_10pct_usd": 336880.12091899826,
+          "irr_fraction": 0.12042450839963452,
+          "min_dscr": 1.0047880881153863,
+          "first_year_revenue_usd": 463206.1156803526,
+          "strike_needed_vnd": 1839.84375
+        },
+        "150 USD/kWp of site and other costs (workbook)": {
+          "capex_usd": 4650000.0,
+          "battery_replacement_usd": 198000.0,
+          "npv_usd": -574976.4319371041,
+          "npv_at_10pct_usd": -228824.43791374922,
+          "irr_fraction": 0.08818884725466201,
+          "min_dscr": 0.8455796018126964,
+          "first_year_revenue_usd": 463206.1156803526,
+          "strike_needed_vnd": 2132.8125
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "positive_npv": 1825.1953125,
+        "debt_paid": 1810.546875,
+        "lender_target": 2303.7109375
+      }
+    },
+    "no-minimum": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 0.0
+      },
+      "solar_made_kwh": 6568336.56,
+      "delivered_kwh": 6565651.176,
+      "through_battery_kwh": 0.0,
+      "npv_to_a_self_owner_usd": 2014401.64,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 6565651.175999997,
+        "bill_vnd": 354471136303.2917,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 1899276073.8457031,
+        "extra_cost_fraction": 0.005386919059875329,
+        "break_even_strike_vnd": 1528.4782054654681
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6266080.757943247,
+          "bill_vnd": 354384478192.4361,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 1812617962.9901123,
+          "extra_cost_fraction": 0.005141130553670678,
+          "break_even_strike_vnd": 1528.478205465512
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 6565651.175999997,
+          "bill_vnd": 361205362190.8688,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 4191820625.2352295,
+          "extra_cost_fraction": 0.011741349100800434,
+          "break_even_strike_vnd": 1202.205700712348
+        }
+      },
+      "developer": {
+        "capex_usd": 3600000.0,
+        "battery_replacement_usd": 0.0,
+        "npv_usd": 373052.1779808337,
+        "npv_at_10pct_usd": 793557.4031042606,
+        "irr_fraction": 0.1523310258373468,
+        "min_dscr": 1.1225845935575804,
+        "first_year_revenue_usd": 468948.1650707436
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 506344.27295262297,
+          "npv_at_10pct_usd": 966343.6643813169,
+          "irr_fraction": 0.1613529204214577,
+          "min_dscr": 1.1225845935575804,
+          "first_year_revenue_usd": 468948.1650707436,
+          "strike_needed_vnd": 1561.5234375
+        },
+        "exchange rate 26,000 VND per USD (workbook)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 300951.36827048636,
+          "npv_at_10pct_usd": 708024.1044470706,
+          "irr_fraction": 0.14669435492806626,
+          "min_dscr": 1.0967556455599505,
+          "first_year_revenue_usd": 459028.1077327086,
+          "strike_needed_vnd": 1654.296875
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 373052.1779808337,
+          "npv_at_10pct_usd": 793557.4031042606,
+          "irr_fraction": 0.1523310258373468,
+          "min_dscr": 1.1225845935575804,
+          "first_year_revenue_usd": 468948.1650707436,
+          "strike_needed_vnd": 1620.1171875
+        },
+        "150 USD/kWp of site and other costs (workbook)": {
+          "capex_usd": 4320000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": -190515.82370293047,
+          "npv_at_10pct_usd": 195376.93299821304,
+          "irr_fraction": 0.11078393464354054,
+          "min_dscr": 0.9315815969775139,
+          "first_year_revenue_usd": 468948.1650707436,
+          "strike_needed_vnd": 1922.8515625
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "positive_npv": 1620.1171875,
+        "debt_paid": 1639.6484375,
+        "lender_target": 2083.984375
+      }
+    },
+    "workbook-solar": {
+      "sizes": {
+        "pv_kw": 4800.0,
+        "bess_kw": 1500.0,
+        "bess_kwh": 0.0
+      },
+      "solar_made_kwh": 8197208.42,
+      "delivered_kwh": 8193987.989,
+      "through_battery_kwh": 0.0,
+      "npv_to_a_self_owner_usd": 3449372.98,
+      "buyer": {
+        "load_kwh": 184262275.61910465,
+        "matched_kwh": 8193987.988999999,
+        "bill_vnd": 355085977853.361,
+        "evn_bill_vnd": 352571860229.446,
+        "extra_cost_vnd": 2514117623.915039,
+        "extra_cost_fraction": 0.0071307949031409,
+        "break_even_strike_vnd": 1510.928133279977
+      },
+      "buyer_sensitivities": {
+        "contract volume cut for grid losses (workbook)": {
+          "strike_vnd_per_kwh": 1817.7527987896299,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 7820121.583122469,
+          "bill_vnd": 354971266418.4346,
+          "evn_bill_vnd": 352571860229.446,
+          "extra_cost_vnd": 2399406188.9885864,
+          "extra_cost_fraction": 0.006805438719434688,
+          "break_even_strike_vnd": 1510.9281332796934
+        },
+        "today's EVN prices and hours, strike 5% below them": {
+          "evn_average_vnd_per_kwh": 1937.5292113705868,
+          "strike_vnd_per_kwh": 1840.6527508020574,
+          "load_kwh": 184262275.61910465,
+          "matched_kwh": 8193987.988999999,
+          "bill_vnd": 362240838717.05493,
+          "evn_bill_vnd": 357013541565.63354,
+          "extra_cost_vnd": 5227297151.421387,
+          "extra_cost_fraction": 0.01464173355581359,
+          "break_even_strike_vnd": 1202.7097664531957
+        }
+      },
+      "developer": {
+        "capex_usd": 3600000.0,
+        "battery_replacement_usd": 0.0,
+        "npv_usd": 1218364.5713150357,
+        "npv_at_10pct_usd": 1796352.7626590389,
+        "irr_fraction": 0.2195019626692336,
+        "min_dscr": 1.4254040755702475,
+        "first_year_revenue_usd": 585251.2613066153
+      },
+      "developer_sensitivities": {
+        "no panel wear (April case)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 1384714.228942277,
+          "npv_at_10pct_usd": 2011991.4726081362,
+          "irr_fraction": 0.22863201026846444,
+          "min_dscr": 1.4254040755702475,
+          "first_year_revenue_usd": 585251.2613066153,
+          "strike_needed_vnd": 1249.0234375
+        },
+        "exchange rate 26,000 VND per USD (workbook)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 1128382.1532841572,
+          "npv_at_10pct_usd": 1689606.4852420362,
+          "irr_fraction": 0.21221892680585622,
+          "min_dscr": 1.3931693308377342,
+          "first_year_revenue_usd": 572870.9461635908,
+          "strike_needed_vnd": 1327.1484375
+        },
+        "battery replacement at 175 USD/kWh (April case)": {
+          "capex_usd": 3600000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 1218364.5713150357,
+          "npv_at_10pct_usd": 1796352.7626590389,
+          "irr_fraction": 0.2195019626692336,
+          "min_dscr": 1.4254040755702475,
+          "first_year_revenue_usd": 585251.2613066153,
+          "strike_needed_vnd": 1297.8515625
+        },
+        "150 USD/kWp of site and other costs (workbook)": {
+          "capex_usd": 4320000.0,
+          "battery_replacement_usd": 0.0,
+          "npv_usd": 654796.5696312713,
+          "npv_at_10pct_usd": 1198172.2925529915,
+          "irr_fraction": 0.16584633124030337,
+          "min_dscr": 1.1839311653214033,
+          "first_year_revenue_usd": 585251.2613066153,
+          "strike_needed_vnd": 1541.9921875
+        }
+      },
+      "developer_strike_needed_vnd": {
+        "positive_npv": 1297.8515625,
+        "debt_paid": 1312.5,
+        "lender_target": 1668.9453125
+      }
+    }
+  }
+}
