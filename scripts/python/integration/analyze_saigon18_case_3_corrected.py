@@ -43,6 +43,19 @@ PANEL_WEAR = 0.0055  # a year, workbook
 STRIKE_DISCOUNT = 0.05
 TARGET_DSCR = 1.3  # the workbook's lender test
 RESERVE_YEARS = range(7, 11)  # the workbook sets the battery replacement aside in four equal parts
+# The workbook's other costs and tax rules, which the April case left out.
+WORKBOOK_TAX = (0.0,) * 4 + (0.05,) * 9 + (0.10,) * 2 + (0.20,) * 5  # Financial row 131
+WORKBOOK_EXTRAS = {
+    "150 USD/kWp of site and other costs (workbook)": {"other_capex_usd_per_kw": 150.0},  # K43 and land
+    "4 USD/kWp a year of other running costs, 99% availability (workbook)": {
+        "other_om_usd_per_kw": 4.0,  # K31 and K32
+        "availability": 0.99,  # K22
+    },
+    "tax holiday, then lower rates to year 15 (workbook)": {"tax_by_year": WORKBOOK_TAX},
+    "depreciation over 20 years, not 15 (workbook)": {"depreciation": "vn_sl_20yr"},  # K44
+    "exchange rate 26,000 VND per USD (workbook)": {"exchange_rate": 26_000.0},
+}
+ALL_WORKBOOK = "all five workbook items together"
 VOLUME_LOSS_K = 1.02  # the workbook settles on output / (k x Kpp)
 TARIFF_VOLTAGE = "high_voltage_above_35kv_below_220kv"  # the case's 3,266 / 1,811 / 1,146 VND/kWh are this class
 
@@ -92,21 +105,28 @@ def screen_developer(
     replacement_usd_per_kwh: float = BESS_REPLACEMENT_USD_PER_KWH,
     other_capex_usd_per_kw: float = 0.0,
     panel_wear: float = PANEL_WEAR,
+    other_om_usd_per_kw: float = 0.0,
+    availability: float = 1.0,
+    tax_by_year: tuple[float, ...] = (),
+    depreciation: str = "vn_sl_15yr",
 ) -> dict:
     """The developer's returns when the strike is its only income."""
     capex = pv_kw * (PV_USD_PER_KW + other_capex_usd_per_kw) + bess_kwh * BESS_USD_PER_KWH
     replacement = bess_kwh * replacement_usd_per_kwh
+    delivered = [kwh * availability for kwh in delivered]
     result = run_single_owner_model(
         build_single_owner_inputs(
             system_capacity_kw=pv_kw,
             generation_profile_kw=delivered,
             annual_generation_kwh=sum(delivered),
             installed_cost_usd=capex,
-            fixed_om_usd_per_year=pv_kw * PV_OM_USD_PER_KW + bess_kwh * BESS_OM_USD_PER_KWH + capex * INSURANCE_FRACTION,
+            fixed_om_usd_per_year=pv_kw * (PV_OM_USD_PER_KW + other_om_usd_per_kw) + bess_kwh * BESS_OM_USD_PER_KWH + capex * INSURANCE_FRACTION,
             ppa_price_input_usd_per_kwh=strike / exchange_rate,
             analysis_years=20,
             debt_fraction=0.70,
             owner_tax_rate_fraction=0.20,
+            owner_tax_rate_by_year=tax_by_year,
+            depreciation_schedule=depreciation,
             owner_discount_rate_fraction=0.08,
             inflation_rate_fraction=0.04,
             debt_interest_rate_fraction=0.085,
@@ -168,7 +188,12 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
     sizes = {"pv_kw": pv_kw, "bess_kw": float(battery.get("size_kw") or 0.0), "bess_kwh": bess_kwh}
     if pv_kw < 1.0:  # the solver found that no plant is worth building
         return {"sizes": sizes}
-    delivered = delivered_energy_series(results)
+    # REopt averages panel wear over the years into its output, and the finance step applies wear year by
+    # year, so go back to the first year. Exact without a battery. With one, the battery would have to
+    # carry 4% more, which moves the total by less than 0.5%.
+    first_year = pv["year_one_energy_produced_kwh"] / pv["annual_energy_produced_kwh"]
+    load = load_saigon18_load_series(extracted)
+    delivered = [min(kw * first_year, used) for kw, used in zip(delivered_energy_series(results), load)]
 
     def developer(at_strike: float, **changes) -> dict:
         return screen_developer(pv_kw, bess_kwh, delivered, at_strike, **changes)
@@ -184,18 +209,18 @@ def analyze_case(results: dict, extracted: dict, strike: float) -> dict:
 
     return {
         "sizes": sizes,
-        "solar_made_kwh": pv["annual_energy_produced_kwh"],
+        "solar_made_kwh": pv["year_one_energy_produced_kwh"],
         "delivered_kwh": sum(delivered),
-        "through_battery_kwh": sum(battery.get("storage_to_load_series_kw") or [0.0]),
+        "through_battery_kwh": first_year * sum(battery.get("storage_to_load_series_kw") or [0.0]),
         "npv_to_a_self_owner_usd": results["Financial"]["npv"],
         "buyer": settle_buyer(delivered, extracted, strike),
         "buyer_sensitivities": buyer_sensitivities(delivered, extracted, strike),
         "developer": developer(strike),
         "developer_sensitivities": {
             "no panel wear (April case)": changed(panel_wear=0.0),
-            "exchange rate 26,000 VND per USD (workbook)": changed(exchange_rate=26_000.0),
             "battery replacement at 175 USD/kWh (April case)": changed(replacement_usd_per_kwh=175.0),
-            "150 USD/kWp of site and other costs (workbook)": changed(other_capex_usd_per_kw=150.0),
+            **{name: changed(**extra) for name, extra in WORKBOOK_EXTRAS.items()},
+            ALL_WORKBOOK: changed(**{k: v for extra in WORKBOOK_EXTRAS.values() for k, v in extra.items()}),
         },
         "developer_strike_needed_vnd": {
             "positive_npv": needed(),

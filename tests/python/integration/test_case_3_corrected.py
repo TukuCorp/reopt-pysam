@@ -90,14 +90,31 @@ def test_old_values_are_quoted_from_the_published_report(report_data):
 
 def test_the_headline_follows_the_numbers(report_data):
     report = _script("generate_saigon18_case_3_corrected_report")
-    changed = json.loads(json.dumps(report_data))
-    changed["cases"]["corrected"]["buyer"]["break_even_strike_vnd"] = 9_999.0
-    changed["cases"]["workbook-solar"]["buyer"]["break_even_strike_vnd"] = 1.0
-    changed["cases"]["corrected"]["buyer_sensitivities"][report.TODAY]["break_even_strike_vnd"] = 9_999.0
-    now, then = report.headline(report_data), report.headline(changed)
-    assert "April's size limits, no strike works" in now and "April's size limits, some strikes work" in then
-    assert "work for both, but a lender needs" in now and "work for both, but a lender needs" not in then
-    assert "no strike works for any of these plants" in now and "some strikes still work" in then
+
+    def with_buyer_limit(name: str, limit: float, today: float) -> str:
+        changed = json.loads(json.dumps(report_data))
+        case = changed["cases"][name]
+        case["buyer"]["break_even_strike_vnd"] = limit
+        case["buyer_sensitivities"][report.TODAY]["break_even_strike_vnd"] = today
+        return report.headline(changed)
+
+    case = report_data["cases"]["corrected"]
+    _, simple, everything, _ = report.limits(case)
+    assert "only for \"April's size limits\"" in with_buyer_limit("corrected", everything + 1, 0.0)
+    assert "one does for \"April's size limits\"" in with_buyer_limit("corrected", simple + 1, 0.0)
+    assert "only \"April's size limits\" still works" in with_buyer_limit("corrected", 0.0, simple + 1)
+    for name, plant in report_data["cases"].items():
+        buyer, simple, everything, _ = report.limits(plant)
+        expected = "Yes" if buyer >= max(simple, everything) else "Only on April's simpler costs" if buyer >= simple else "No"
+        assert report.verdict(plant) == expected, name
+
+
+def test_panel_wear_is_counted_once(report_data, scenario):
+    """REopt averages yearly wear into its output, and the finance step applies wear itself, so it needs first-year output."""
+    first_year = sum(scenario["PV"]["production_factor_series"]) * scenario["PV"]["max_kw"]
+    assert report_data["cases"]["corrected"]["solar_made_kwh"] == pytest.approx(first_year, rel=1e-3)
+    # Without a battery the factory uses nearly all of it at once.
+    assert report_data["cases"]["no-minimum"]["delivered_kwh"] == pytest.approx(first_year, rel=2e-3)
 
 
 def test_every_plant_stays_inside_the_april_limits(report_data, scenario):

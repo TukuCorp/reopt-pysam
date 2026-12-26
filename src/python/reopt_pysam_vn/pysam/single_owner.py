@@ -29,6 +29,8 @@ class SingleOwnerInputs:
     debt_fraction: float = 0.70
     target_irr_fraction: float = 0.15
     owner_tax_rate_fraction: float = 0.20
+    # One rate per year, such as a tax holiday. Replaces owner_tax_rate_fraction when given.
+    owner_tax_rate_by_year: tuple[float, ...] = ()
     owner_discount_rate_fraction: float = 0.08
     offtaker_discount_rate_fraction: float = 0.10
     inflation_rate_fraction: float = 0.035
@@ -36,7 +38,7 @@ class SingleOwnerInputs:
     debt_tenor_years: int = 10
     ppa_escalation_rate_fraction: float = 0.04
     om_escalation_rate_fraction: float = 0.03
-    # "vn_sl_15yr" = VN Circular 45 SL 15-yr | "vn_sl_10yr" = SL 10-yr custom | "us_macrs_5yr" = US MACRS
+    # "vn_sl_15yr" = VN Circular 45 SL 15-yr | "vn_sl_10yr", "vn_sl_20yr" = SL custom | "us_macrs_5yr" = US MACRS
     depreciation_schedule: str = "vn_sl_15yr"
     # When True, zeroes SAM's ~100 MW-reference-plant cost defaults (insurance,
     # construction financing, debt fees, reserves, property tax, salvage) via
@@ -143,7 +145,7 @@ def _configure_financial_model(financial_model, inputs: SingleOwnerInputs) -> No
         float(inputs.debt_fraction) * 100.0
     )
     financial_model.FinancialParameters.federal_tax_rate = [
-        float(inputs.owner_tax_rate_fraction) * 100.0
+        float(rate) * 100.0 for rate in inputs.owner_tax_rate_by_year or (inputs.owner_tax_rate_fraction,)
     ]
     financial_model.FinancialParameters.state_tax_rate = [0.0]
     financial_model.FinancialParameters.real_discount_rate = (
@@ -164,13 +166,14 @@ def _configure_financial_model(financial_model, inputs: SingleOwnerInputs) -> No
         financial_model.Depreciation.depr_alloc_macrs_5_percent = 100.0
         financial_model.Depreciation.depr_alloc_sl_15_percent = 0.0
         financial_model.Depreciation.depr_alloc_custom_percent = 0.0
-    elif sched == "vn_sl_10yr":
+    elif sched in ("vn_sl_10yr", "vn_sl_20yr"):
+        years = 10 if sched == "vn_sl_10yr" else 20
         financial_model.Depreciation.depr_fedbas_method = 1
         financial_model.Depreciation.depr_stabas_method = 0
         financial_model.Depreciation.depr_alloc_macrs_5_percent = 0.0
         financial_model.Depreciation.depr_alloc_sl_15_percent = 0.0
         financial_model.Depreciation.depr_alloc_custom_percent = 100.0
-        financial_model.Depreciation.depr_custom_schedule = [10.0] * 10 + [0.0] * 15
+        financial_model.Depreciation.depr_custom_schedule = [100.0 / years] * years + [0.0] * (25 - years)
     else:  # vn_sl_15yr (VN Circular 45 default)
         financial_model.Depreciation.depr_fedbas_method = 1
         financial_model.Depreciation.depr_stabas_method = 0

@@ -100,6 +100,21 @@ Goal: shorter waits for agents and CI, and no more red weekly runs.
 
 **For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18.
 
+## Corrected Case 3 (2026-12-26)
+
+Goal: one draft that can replace the wrong Case 3 report of 21 April. This branch stays unmerged until the owner decides.
+
+- [x] Solve again on this machine with one currency and the battery's full cost (`scripts/julia/solve_offline.jl`, no API)
+- [x] Work out buyer and developer results from the solve (`analyze_saigon18_case_3_corrected.py`)
+- [x] Write the report from those results (`reports/2026-12-26-dppa-case-3-corrected.md`), with old against new values
+- [x] Mark the April report and decks as superseded, files unchanged
+- [ ] Owner confirms the ten assumptions at the end of the report
+
+**Results**
+- [ ] **Still to do:** a second review of the fixes, then Verify. The first draft (commit 6546400) counted panel wear twice, so do not use its developer figures.
+- April's plant and the cheapest plant have no strike that suits both sides. The cheapest plant with the workbook's sunnier profile has one, unless all the workbook's costs are counted.
+- This branch also holds the 1% energy fix from `coop/sam-derate` and an optional panel wear input, off by default.
+
 ## Environment
 - PySAM 7.1.0 + python-pptx 1.0.2 live in the repo **`.venv` (Python 3.12)** — use `.venv\Scripts\python.exe` for PySAM/PVWatts, the deck pipeline, and the test suite. System Python 3.14 has no PySAM wheel (code falls back to a synthetic profile).
 - Tests: `.\tests\run_all_tests.ps1` (PowerShell runner) or `pytest tests/python/...`.
