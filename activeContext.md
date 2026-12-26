@@ -18,24 +18,30 @@ Goal: let the owner take or leave each bug fix that moves a number. Each fix has
 - [x] Re-measure every known bug, before and after
 - [x] Fix commits; golden files, baselines, `data/` and existing reports untouched
 - [x] Reviewed by a second Claude agent (not agy); its confirmed findings are fixed in follow-up commits
+- [x] Recomputed from the saved solves by Claude and agy, each without seeing the other's answers (2026-12-26)
 - [ ] Owner picks the commits to take, then the affected reports are rerun or marked superseded
 
 **Take these together, in this order**
-- Case 3 price: `4b31ba1`, `08f4ed0`, `9a389bc`
-- Deck calibration: `fe80548`, `1aaf854`
+- Case 3 price: `4b31ba1`, `08f4ed0`, `9a389bc`, `57a794c`
+- Case 3 developer and buyer: `202af91`, `a5030b8`, `a8592f3`, `f1b0b23`
+- July deck: `6f55e51`, `fe80548`, `1aaf854`, `964ed60`, `fdfce8c`
 - Factory A demand: `5a8a13b`, `b644680`
 - Tariff comparison: `703f412`, `02c5a04`, `01339df` (never `703f412` alone: it overwrites negotiated prices)
 - Skip `ae16299` and its revert `7ea21c9`: no real run was affected
 
 **Open, no fix made**
-- `dppa_case_3.py` (`load_saigon18_cfmp_series`, `load_saigon18_fmp_series`): the source series is already in VND/kWh but is divided by 1,000. Fixing only this overpays the developer, because phase F also adds the market price and grid charge to the strike.
-- Case 3 phase F and the deck calibration include PySAM's default construction financing, sized for a plant of about 100 MW. `zero_reference_plant_defaults=True` also removes ordinary costs such as insurance and debt fees.
+- Case 3 phase F still includes PySAM's default construction financing, sized for a plant of about 100 MW. `zero_reference_plant_defaults=True` also removes ordinary costs such as insurance and debt fees.
 - `build_saigon18_dppa_case_3_phase_c.py`: prices the battery's energy capacity at $0/kWh, and mixes VND energy prices with USD equipment costs. Needs a new solve.
 - `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
 - `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.
 - `webapp/service.py`: the solve cache does not notice a policy file edited in place.
-- `sweep_56.py`: runs 44 scenarios, not 56. Needs the deck's strike list.
+- `sweep_56.py`: runs 44 scenarios. The deck says 56, but its own 12 strikes by 4 volumes make 48.
 - `5cd052e` commit message: PV output was not blank before the fix; the other five columns were.
+
+**What the 2026-12-26 recompute found**
+- Case 3 strike is 1,817.75 VND/kWh (EVN average 1,913.42). The first fix counted six peak hours a day; the workbook and Decision 14 have five.
+- The July deck's figures mostly hold. The repo's check was wrong: opposite sign, solar shaped like the factory load, and charges for a 100 MW plant.
+- Not fixed: `calibrate_cases.py` reports a pre-tax IRR after debt and an NPV at a 10% real rate. The deck means an IRR before debt and a nominal rate, so do not compare them.
 
 ## Slop audit (2026-12-25)
 
