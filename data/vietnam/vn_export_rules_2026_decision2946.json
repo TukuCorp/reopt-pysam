@@ -1,0 +1,98 @@
+{
+  "_meta": {
+    "version": "2026.2",
+    "effective_date": "2026-11-05",
+    "source": "Decree 243/2026/ND-CP (eff. 2026-06-26) amending Decree 57/2025/ND-CP (DPPA) and Decree 58/2025/ND-CP (rooftop solar); supersedes the 20% surplus cap. Ceiling prices: Decision 2946/QD-BCT of 2026-11-05, replacing Decision 988/QD-BCT",
+    "source_url": "https://moit.gov.vn/upload/2005517/20261109/quyet-dinh-2946-qd-bct-khung-gia-mat-troi-2026_b3560.pdf",
+    "notes": "Decree 243/2026 raises the rooftop solar surplus export cap from 20% (Decree 57/58 2025) to 50% as the general rule. Parties may agree to export beyond 50%, up to 100%, through 2030-12-31 where local grid capacity permits (transitional_over_cap_allowed_until / transitional_max_export_fraction below). Electricity discharged from BESS charged by rooftop solar is now explicitly tradable surplus (bess_discharge_tradable) -- not yet modeled in the settlement/finance layers of this repo. Surplus pricing formula is codified as the previous-year average electricity market price, capped at the maximum regional utility-scale ground-mount solar tariff without BESS (ex-VAT); the surplus rate below is still the 2024 average; a newspaper reports 844.8 VND/kWh for 2025, not yet confirmed -- see docs/regulatory-watch.md. Sellers of surplus electricity require an electricity operation license unless exempt.",
+    "last_updated": "2026-12-26",
+    "currency": "VND",
+    "exchange_rate_vnd_per_usd": 26400
+  },
+  "data": {
+    "rooftop_solar": {
+      "max_export_fraction": 0.50,
+      "transitional_over_cap_allowed_until": "2030-12-31",
+      "transitional_max_export_fraction": 1.0,
+      "bess_discharge_tradable": true,
+      "surplus_purchase_rate_vnd_per_kwh": 671,
+      "surplus_purchase_rate_usd_per_kwh": 0.0254,
+      "purchaser": "EVN (exclusive)",
+      "pricing_basis": "Previous-year average electricity market price, capped at max regional utility-scale ground-mount solar tariff without BESS (ex-VAT), per Decree 243/2026",
+      "notes": "Rooftop systems may sell up to 50% of total generation to grid as the general rule (Decree 243/2026, eff. 2026-06-26), with agreement to exceed 50% (up to 100%) permitted through 2030-12-31 where local grid capacity allows. Electricity discharged from BESS charged by rooftop solar is explicitly tradable surplus. Remainder must be self-consumed or curtailed. REopt mapping: can_net_meter=false, can_wholesale=true (limited), can_export_beyond_nem_limit=false."
+    },
+
+    "dppa_ceiling_tariffs_vnd_per_kwh": {
+      "notes": "Maximum tariffs for private grid DPPAs set by MOIT (Decision 2946/QD-BCT, from 2026-11-05). Excludes VAT. Parties negotiate within these ceilings. Tariffs vary by technology, storage inclusion, and region (North/Central/South).",
+
+      "solar_ground_no_storage": {
+        "north": 1591.02,
+        "central": 1293.17,
+        "south": 1104.32
+      },
+      "solar_floating_no_storage": {
+        "north": 1939.74,
+        "central": 1560.63,
+        "south": 1340.21
+      },
+      "solar_ground_with_bess": {
+        "north": 1813.48,
+        "central": 1469.90,
+        "south": 1254.97
+      },
+      "solar_floating_with_bess": {
+        "north": 2120.31,
+        "central": 1703.21,
+        "south": 1461.39
+      }
+    },
+
+    "dppa_ceiling_tariffs_usd_per_kwh": {
+      "notes": "Converted at VND 26,400/USD for convenience. Use VND values as authoritative.",
+
+      "solar_ground_no_storage": {
+        "north": 0.0603,
+        "central": 0.0490,
+        "south": 0.0418
+      },
+      "solar_floating_no_storage": {
+        "north": 0.0735,
+        "central": 0.0591,
+        "south": 0.0508
+      },
+      "solar_ground_with_bess": {
+        "north": 0.0687,
+        "central": 0.0557,
+        "south": 0.0475
+      },
+      "solar_floating_with_bess": {
+        "north": 0.0803,
+        "central": 0.0645,
+        "south": 0.0554
+      }
+    },
+
+    "bess_incentive_requirements": {
+      "min_storage_capacity_fraction": 0.10,
+      "min_storage_duration_hours": 2,
+      "min_stored_output_fraction": 0.05,
+      "notes": "BESS-equipped projects qualify for higher ceiling tariffs if: storage capacity >= 10% of plant capacity, storage duration >= 2 hours, and at least 5% of delivered power comes from stored output. Decision 2946 states the first two; the 5% is not in it."
+    },
+
+    "dppa_eligibility": {
+      "min_plant_capacity_mw": 10,
+      "eligible_technologies": ["solar", "wind", "biomass"],
+      "consumer_threshold": "Per VWEM regulations (previously 200,000 kWh/month avg)",
+      "notes": "Grid-connected DPPAs require generators >= 10 MW and participation in VWEM. Private grid DPPAs have no minimum capacity but require dedicated transmission infrastructure."
+    },
+
+    "reopt_mapping": {
+      "notes": "How Decree 57/58 2025 rules (as amended by Decree 243/2026) map to REopt input parameters.",
+      "can_net_meter": false,
+      "can_wholesale": true,
+      "can_export_beyond_nem_limit": false,
+      "can_curtail": true,
+      "wholesale_rate_source": "rooftop_solar.surplus_purchase_rate_usd_per_kwh"
+    }
+  }
+}
