@@ -48,3 +48,15 @@ def test_finance_run_equals_the_full_sam_chain(overrides):
     outputs, revenue = _full_chain(inputs)
     assert result["outputs"] == outputs
     assert [row["total_revenue_usd"] for row in result["annual_cashflows"]] == revenue
+
+
+def test_first_year_revenue_pays_for_all_the_energy():
+    """SAM's derate is a percentage: a value of 1, meant as "no loss", sold 1% less energy."""
+    inputs = single_owner.build_single_owner_inputs(
+        system_capacity_kw=4800.0,
+        generation_profile_kw=PROFILE,
+        annual_generation_kwh=sum(PROFILE),
+        ppa_price_input_usd_per_kwh=0.07,
+    )
+    revenue = single_owner.run_single_owner_model(inputs)["annual_cashflows"][0]["total_revenue_usd"]
+    assert revenue == pytest.approx(sum(PROFILE) * 0.07, rel=1e-6)

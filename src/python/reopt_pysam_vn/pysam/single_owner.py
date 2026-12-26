@@ -11,8 +11,8 @@ from reopt_pysam_vn.pysam.cashflow import build_annual_cashflow_table, trim_year
 from reopt_pysam_vn.pysam.config import PySAMRuntimeConfig
 from reopt_pysam_vn.pysam.metrics import extract_single_owner_outputs
 
-# SAM reads this as a percentage, so every run sells 1% less energy than its profile holds.
-GENERATION_DERATE_PERCENT = 1.0
+# SAM reads this as a percentage: 0 sells all the energy in the profile.
+GENERATION_DERATE_PERCENT = 0.0
 
 
 @dataclass
