@@ -18,7 +18,7 @@ from reopt_pysam_vn.integration.dppa_settlement_design import (
     settlement_output_views,
     settlement_schema,
 )
-from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
+from reopt_pysam_vn.reopt.preprocess import load_vietnam_data, resolve_vietnam_regime
 
 BASE_PV_KWP = 3200.0
 BASE_BESS_KW = 1000.0
@@ -44,25 +44,19 @@ def _build_tou_from_tariff_assumptions(assumptions: dict) -> list[float]:
     peak = float(assumptions.get("tariff_peak_vnd_per_kwh", 3266.0))
     standard = float(assumptions.get("tariff_standard_vnd_per_kwh", 1811.0))
     offpeak = float(assumptions.get("tariff_offpeak_vnd_per_kwh", 1146.0))
-    tou = []
-    for hour in range(8760):
-        day = hour // 24
-        h = hour % 24
-        # EVN peak hours apply Monday to Saturday; the 2024 series starts on a Monday.
-        peak_day = day % 7 < 6
-        if peak_day:
-            if 9 <= h < 12 or 17 <= h < 20:
-                tou.append(peak)
-            elif 22 <= h or h < 4:
-                tou.append(offpeak)
-            else:
-                tou.append(standard)
-        else:
-            if 22 <= h or h < 4:
-                tou.append(offpeak)
-            else:
-                tou.append(standard)
-    return tou
+    # The study predates Decision 963, so it uses the older morning and evening peaks.
+    regime = resolve_vietnam_regime(load_vietnam_data(), "decision_14_2025_legacy")
+    schedule = regime["tariff"]["tou_schedule"]
+
+    def day_rates(block: dict) -> list[float]:
+        return [
+            peak if h in block["peak_hours"] else offpeak if h in block["offpeak_hours"] else standard
+            for h in range(24)
+        ]
+
+    # Peak hours apply Monday to Saturday; the 2024 series starts on a Monday.
+    week = day_rates(schedule["weekday"]) * 6 + day_rates(schedule["sunday_and_public_holidays"])
+    return (week * 53)[:8760]
 
 
 def build_dppa_case_3_phase_a_definition(extracted: dict) -> dict:
