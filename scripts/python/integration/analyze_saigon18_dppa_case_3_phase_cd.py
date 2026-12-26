@@ -19,6 +19,7 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     DEFAULT_STRIKE_DISCOUNT_FRACTION,
     delivered_energy_series,
     load_saigon18_cfmp_series,
+    load_saigon18_fmp_series,
     load_saigon18_load_series,
     load_saigon18_tou_series,
     load_weighted_evn_vnd_per_kwh,
@@ -91,13 +92,14 @@ def _settle(reopt: dict, extracted: dict, strike_vnd_per_kwh: float):
         load_saigon18_load_series(extracted),
         delivered_energy_series(reopt),
         load_saigon18_tou_series(extracted),
-        load_saigon18_cfmp_series(extracted),
+        load_saigon18_fmp_series(extracted),
         ContractParams(
             mode="virtual_cfd",
             strike_vnd_kwh=strike_vnd_per_kwh,
             dppa_adder_vnd_kwh=DEFAULT_DPPA_ADDER_VND_PER_KWH,
             kpp_pct=(DEFAULT_KPP_FACTOR - 1.0) * 100.0,
         ),
+        energy_price_vnd_kwh=load_saigon18_cfmp_series(extracted),
     )
 
 
@@ -122,7 +124,7 @@ def compute_buyer_settlement(
         "matched_quantity_kwh": round(year["matched_mwh"] * 1000.0, 2),
         "shortfall_quantity_kwh": round(year["shortfall_mwh"] * 1000.0, 2),
         "excess_quantity_kwh": round(year["excess_mwh"] * 1000.0, 2),
-        # Average over the matched energy, not over all hours.
+        # CFMP averaged over the matched energy, not over all hours.
         "market_reference_price_vnd_per_kwh": round(market_price, 6),
         "strike_price_vnd_per_kwh": round(strike_vnd_per_kwh, 6),
         "dppa_adder_vnd_per_kwh": DEFAULT_DPPA_ADDER_VND_PER_KWH,

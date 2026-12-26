@@ -35,12 +35,17 @@ Goal: let the owner take or leave each bug fix that moves a number. Each fix has
 - `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
 - `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.
 - `webapp/service.py`: the solve cache does not notice a policy file edited in place.
+- `single_owner.py`: the 0.5% yearly wear setting has no effect in PySAM. Fixing it moves golden results.
 - `sweep_56.py`: runs 44 scenarios. The deck says 56, but its own 12 strikes by 4 volumes make 48.
 - `5cd052e` commit message: PV output was not blank before the fix; the other five columns were.
 
 **What the 2026-12-26 recompute found**
 - Case 3 strike is 1,817.75 VND/kWh (EVN average 1,913.42). The first fix counted six peak hours a day; the workbook and Decision 14 have five.
-- The July deck's figures mostly hold. The repo's check was wrong: opposite sign, solar shaped like the factory load, and charges for a 100 MW plant.
+- Case 3 on the April solve: the buyer pays 0.67 billion VND a year more than EVN, and gets money back in 710 hours. The developer has an NPV of -$2.47 million and a lowest DSCR of 0.52. The solve itself mixes currencies, so treat all four as provisional.
+- The contract settles on FMP and energy is billed at CFMP, as in the source workbook and the July deck. The code used CFMP for both.
+- July deck, holds: cases 5 and 6 payback (within 0.2 years) and lowest DSCR (within 0.1), the four buyer figures on slide 25 (within 2 points), and that no strike passes all three tests.
+- July deck, does not hold in our model: the lender test at 1,400 VND/kWh (we get 1.08, the deck 1.19 to 1.5) and at 1,300 with 70% volume (0.99 against 1.14), the seller IRR at 1,400 (15.8% against 19%), and the case 5 buyer figures (13% more than EVN against about 9%; the larger battery is not modelled).
+- The repo's own deck check was wrong: opposite sign, solar shaped like the factory load, and charges for a 100 MW plant.
 - Not fixed: `calibrate_cases.py` reports a pre-tax IRR after debt and an NPV at a 10% real rate. The deck means an IRR before debt and a nominal rate, so do not compare them.
 
 ## Slop audit (2026-12-25)

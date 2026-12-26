@@ -4,7 +4,7 @@ Phase F: PySAM SingleOwner developer validation for Saigon18 DPPA Case 3 bounded
 Uses the existing reopt_pysam_vn.pysam.single_owner infrastructure:
 - generation_profile_kw from REopt PV delivery series
 - installed_cost_usd from REopt Financial.initial_capital_costs
-- ppa_price = strike + DPPA adder + KPP * market_ref (CFMP)
+- ppa_price = strike (the market pays FMP and the buyer tops it up)
 - Vietnam defaults: zero US incentives, MACRS-5 depreciation with zero bonus
 """
 

@@ -9,11 +9,12 @@ import pytest
 from reopt_pysam_vn.integration import dppa_case_3
 
 SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "python" / "integration"
-NIGHT_PRICE, NOON_PRICE = 2_500.0, 1_000.0
+NIGHT_PRICE, NOON_PRICE, SPREAD = 2_500.0, 1_000.0, 50.0
 EXTRACTED = {
     "loads_kw": [100.0] * 8760,
     "assumptions": {},
     "cfmp_vnd_per_mwh": [NOON_PRICE if h % 24 == 12 else NIGHT_PRICE for h in range(8760)],
+    "fmp_vnd_per_mwh": [NOON_PRICE - SPREAD if h % 24 == 12 else NIGHT_PRICE - SPREAD for h in range(8760)],
 }
 # Solar at noon, battery at 18:00 (a peak hour), and solar output that was curtailed.
 SOLVE = {
@@ -40,9 +41,10 @@ def test_each_hour_replaces_that_hours_evn_price(phase_cd):
     evn = dppa_case_3.load_saigon18_tou_series(EXTRACTED)
     grid = dppa_case_3.DEFAULT_DPPA_ADDER_VND_PER_KWH
     losses = dppa_case_3.DEFAULT_KPP_FACTOR - 1.0
+    # The source workbook bills energy at CFMP x Kpp but settles the contract on FMP.
     saving = sum(
-        10.0 * (evn[d * 24 + 12] - STRIKE - grid - losses * NOON_PRICE)
-        + 5.0 * (evn[d * 24 + 18] - STRIKE - grid - losses * NIGHT_PRICE)
+        10.0 * (evn[d * 24 + 12] - STRIKE - grid - losses * NOON_PRICE - SPREAD)
+        + 5.0 * (evn[d * 24 + 18] - STRIKE - grid - losses * NIGHT_PRICE - SPREAD)
         for d in range(365)
     )
     assert bill["buyer_savings_vs_evn_vnd"] == pytest.approx(saving, abs=1.0)
