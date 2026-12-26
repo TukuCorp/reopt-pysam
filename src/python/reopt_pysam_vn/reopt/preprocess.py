@@ -595,29 +595,19 @@ def apply_vietnam_tech_costs(
     # --- PV ---
     if "PV" in d:
         pv_data = tc["PV"]
-        pv_block = (
-            d["PV"]
-            if isinstance(d["PV"], dict)
-            else (
-                d["PV"][0] if isinstance(d["PV"], list) and len(d["PV"]) > 0 else None
-            )
-        )
+        targets = d["PV"] if isinstance(d["PV"], list) else [d["PV"]]
 
-        if (
-            pv_block is not None
-            and pv_type in pv_data
-            and region in pv_data.get(pv_type, {})
-        ):
+        if pv_type in pv_data and region in pv_data.get(pv_type, {}):
             regional = pv_data[pv_type][region]
-            _set_default(
-                pv_block,
-                "installed_cost_per_kw",
-                conv(regional["installed_cost_per_kw"]),
-            )
-            _set_default(pv_block, "om_cost_per_kw", conv(regional["om_cost_per_kw"]))
+            for t in targets:
+                if not isinstance(t, dict):
+                    continue
+                _set_default(
+                    t, "installed_cost_per_kw", conv(regional["installed_cost_per_kw"])
+                )
+                _set_default(t, "om_cost_per_kw", conv(regional["om_cost_per_kw"]))
 
         if "common_defaults" in pv_data:
-            targets = d["PV"] if isinstance(d["PV"], list) else [d["PV"]]
             for t in targets:
                 if not isinstance(t, dict):
                     continue

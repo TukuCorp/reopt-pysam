@@ -18,7 +18,7 @@ from reopt_pysam_vn.integration.dppa_settlement_design import (
     settlement_output_views,
     settlement_schema,
 )
-from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
+from reopt_pysam_vn.reopt.preprocess import load_vietnam_data, resolve_vietnam_regime
 
 BASE_PV_KWP = 3200.0
 BASE_BESS_KW = 1000.0
@@ -29,42 +29,41 @@ BESS_BOUND_FACTOR_LOW = 0.75
 BESS_BOUND_FACTOR_HIGH = 1.50
 
 
-def _compute_weighted_evn_from_tou(tou_series: list[float]) -> float:
-    values = [float(v) for v in tou_series[:8760]]
-    if not values:
+def _compute_weighted_evn_from_tou(
+    tou_series: list[float], load_kw: list[float]
+) -> float:
+    """Average EVN price the load actually pays: each hour's rate weighted by its kWh."""
+    pairs = [(float(r), float(kw)) for r, kw in zip(tou_series[:8760], load_kw[:8760])]
+    total_kwh = sum(kw for _, kw in pairs)
+    if total_kwh <= 0:
         return 0.0
-    return sum(values) / len(values)
+    return sum(r * kw for r, kw in pairs) / total_kwh
 
 
 def _build_tou_from_tariff_assumptions(assumptions: dict) -> list[float]:
     peak = float(assumptions.get("tariff_peak_vnd_per_kwh", 3266.0))
     standard = float(assumptions.get("tariff_standard_vnd_per_kwh", 1811.0))
     offpeak = float(assumptions.get("tariff_offpeak_vnd_per_kwh", 1146.0))
-    tou = []
-    for hour in range(8760):
-        day = hour // 24
-        h = hour % 24
-        weekday = day % 7 < 5
-        if weekday:
-            if 9 <= h < 12 or 17 <= h < 20:
-                tou.append(peak)
-            elif 22 <= h or h < 4:
-                tou.append(offpeak)
-            else:
-                tou.append(standard)
-        else:
-            if 22 <= h or h < 4:
-                tou.append(offpeak)
-            else:
-                tou.append(standard)
-    return tou
+    # The study predates Decision 963, so it uses the older morning and evening peaks.
+    regime = resolve_vietnam_regime(load_vietnam_data(), "decision_14_2025_legacy")
+    schedule = regime["tariff"]["tou_schedule"]
+
+    def day_rates(block: dict) -> list[float]:
+        return [
+            peak if h in block["peak_hours"] else offpeak if h in block["offpeak_hours"] else standard
+            for h in range(24)
+        ]
+
+    # Peak hours apply Monday to Saturday; the 2024 series starts on a Monday.
+    week = day_rates(schedule["weekday"]) * 6 + day_rates(schedule["sunday_and_public_holidays"])
+    return (week * 53)[:8760]
 
 
 def build_dppa_case_3_phase_a_definition(extracted: dict) -> dict:
     assumptions = extracted.get("assumptions", {})
     load_kw = extracted.get("loads_kw", [])
     tou_series = _build_tou_from_tariff_assumptions(assumptions)
-    weighted_evn = _compute_weighted_evn_from_tou(tou_series)
+    weighted_evn = _compute_weighted_evn_from_tou(tou_series, load_kw)
     annual_load_kwh = sum(float(v) for v in load_kw[:8760])
     annual_load_gwh = annual_load_kwh / 1e6
     peak_load_kw = float(extracted.get("peak_load_kw", max(load_kw) if load_kw else 0))
@@ -181,21 +180,33 @@ def load_saigon18_load_series(extracted: dict) -> list[float]:
 
 
 def load_saigon18_cfmp_series(extracted: dict) -> list[float]:
-    raw = extracted.get("cfmp_vnd_per_mwh", [])
-    converted = [float(v) / 1000.0 for v in raw]
-    return _pad_to_8760(converted)
+    # Despite the key's name, the source values are already VND/kWh.
+    return _pad_to_8760([float(v) for v in extracted.get("cfmp_vnd_per_mwh", [])])
 
 
 def load_saigon18_fmp_series(extracted: dict) -> list[float]:
-    raw = extracted.get("fmp_vnd_per_mwh", [])
-    converted = [float(v) / 1000.0 for v in raw]
-    return _pad_to_8760(converted)
+    # Despite the key's name, the source values are already VND/kWh.
+    return _pad_to_8760([float(v) for v in extracted.get("fmp_vnd_per_mwh", [])])
+
+
+def delivered_energy_series(reopt: dict) -> list[float]:
+    """Hourly energy that reaches the factory in a REopt solve: solar direct, plus the battery's output."""
+    pv = reopt.get("PV", {}).get("electric_to_load_series_kw") or [0.0]
+    battery = reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0]
+    return [a + b for a, b in zip(_pad_to_8760(pv), _pad_to_8760(battery))]
 
 
 def load_saigon18_tou_series(extracted: dict) -> list[float]:
     assumptions = extracted.get("assumptions", {})
     tou = _build_tou_from_tariff_assumptions(assumptions)
     return _pad_to_8760(tou)
+
+
+def load_weighted_evn_vnd_per_kwh(extracted: dict) -> float:
+    """The average EVN price the factory's load pays, used by every Case 3 phase."""
+    return _compute_weighted_evn_from_tou(
+        load_saigon18_tou_series(extracted), load_saigon18_load_series(extracted)
+    )
 
 
 def scale_load_to_annual_kwh(
@@ -220,7 +231,7 @@ def build_dppa_case_3_input_package(
     tou = load_saigon18_tou_series(extracted)
     annual_load_kwh = sum(load)
     annual_cfmp_mean = sum(cfmp) / len(cfmp) if cfmp else 0.0
-    weighted_evn = _compute_weighted_evn_from_tou(tou)
+    weighted_evn = _compute_weighted_evn_from_tou(tou, load)
     return {
         "model": "Saigon18 DPPA Case 3 Input Package",
         "status": "canonical",

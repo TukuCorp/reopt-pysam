@@ -427,14 +427,14 @@ def load_factory_loads(path: str | Path) -> list[float]:
 
 def load_tariff_rates(vn_data_path: str | Path, customer_type: str = "industrial",
                       voltage_level: str = "medium_voltage_22kv_to_110kv") -> list[float]:
-    """Build 8760 EVN tariff rates from Vietnam data.
+    """Build 8760 EVN tariff rates (VND/kWh) from the Vietnam data folder or its manifest."""
+    from reopt_pysam_vn.reopt.preprocess import (
+        build_evn_tou_series_vnd_per_kwh,
+        load_vietnam_data,
+    )
 
-    Falls back to a flat rate if the tariff data cannot be loaded.
-    """
-    try:
-        from reopt_pysam_vn.reopt.preprocess import build_vietnam_tariff, load_vietnam_data
-        vn = load_vietnam_data(str(vn_data_path))
-        tariff = build_vietnam_tariff(vn, customer_type, voltage_level)
-        return tariff.get("tou_energy_rates_per_kwh", [2000.0] * 8760)[:8760]
-    except (KeyError, TypeError, ValueError, OSError):
-        return [2000.0] * 8760  # Flat fallback if the tariff data cannot be loaded.
+    path = Path(vn_data_path)
+    vn = load_vietnam_data(path / "manifest.json" if path.is_dir() else path)
+    return build_evn_tou_series_vnd_per_kwh(
+        vn, customer_type=customer_type, voltage_level=voltage_level
+    )

@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numpy_financial as npf
+
 from reopt_pysam_vn.pysam.cashflow import build_annual_cashflow_table, trim_year_zero
 from reopt_pysam_vn.pysam.config import PySAMRuntimeConfig
 from reopt_pysam_vn.pysam.metrics import extract_single_owner_outputs
@@ -43,6 +45,8 @@ class SingleOwnerInputs:
     # flag unless a caller explicitly opts in). See
     # reports/archive/2026-07/2026-07-24-single-owner-defaults-audit.md.
     zero_reference_plant_defaults: bool = False
+    # Nominal, tax-deductible costs in single years, such as a battery swap: {year: USD}.
+    one_off_costs_usd_by_year: dict[int, float] = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
 
 
@@ -114,6 +118,14 @@ def _configure_financial_model(financial_model, inputs: SingleOwnerInputs) -> No
 
     financial_model.SystemCosts.total_installed_cost = float(inputs.installed_cost_usd)
     financial_model.SystemCosts.om_fixed = [float(inputs.fixed_om_usd_per_year)]
+    if inputs.one_off_costs_usd_by_year:
+        # SAM grows a single value by escalation plus inflation but takes a schedule as given.
+        growth = 1.0 + float(inputs.om_escalation_rate_fraction) + float(inputs.inflation_rate_fraction)
+        financial_model.SystemCosts.om_fixed = [
+            float(inputs.fixed_om_usd_per_year) * growth ** (year - 1)
+            + float(inputs.one_off_costs_usd_by_year.get(year, 0.0))
+            for year in range(1, int(inputs.analysis_years) + 1)
+        ]
     financial_model.SystemCosts.om_capacity = [0.0]
     financial_model.SystemCosts.om_production = [0.0]
     financial_model.SystemCosts.om_fuel_cost = [0.0]
@@ -231,6 +243,16 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
     )
     dscr = trim_year_zero(financial_model.Outputs.cf_pretax_dscr, analysis_years)
 
+    # Equity cash flow after income tax, year 0 first. The yearly table's
+    # ``aftertax_cashflow_usd`` is SAM's cash line, which leaves income tax out.
+    equity_return = [
+        float(v) for v in financial_model.Outputs.cf_project_return_aftertax[: analysis_years + 1]
+    ]
+    outputs = extract_single_owner_outputs(financial_model)
+    if outputs["project_return_aftertax_irr_fraction"] is None:
+        # SAM's IRR search gives up on some ordinary cash flows.
+        outputs["project_return_aftertax_irr_fraction"] = _safe_float(npf.irr(equity_return))
+
     notes = {
         "phase_scope": "Phase 4 MVP uses CustomGenerationProfileSingleOwner with wrapper-driven Vietnam defaults and zeroed US-style incentives.",
         "irr_warning": "PySAM can return null-equivalent IRR when the configured cashflow never crosses into positive territory under the selected strike and cost assumptions.",
@@ -266,7 +288,8 @@ def run_single_owner_model(inputs: SingleOwnerInputs) -> dict:
             "zero_reference_plant_defaults": bool(inputs.zero_reference_plant_defaults),
         },
         "case": dict(inputs.metadata),
-        "outputs": extract_single_owner_outputs(financial_model),
+        "outputs": outputs,
+        "equity_aftertax_return_usd": equity_return,
         "annual_cashflows": build_annual_cashflow_table(
             analysis_years,
             revenue,

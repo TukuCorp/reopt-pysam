@@ -24,6 +24,7 @@ from reopt_pysam_vn.integration.dppa_case_3 import (
     load_saigon18_fmp_series,
     load_saigon18_load_series,
     load_saigon18_tou_series,
+    load_weighted_evn_vnd_per_kwh,
 )
 from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
 
@@ -57,7 +58,7 @@ def build_saigon18_case3_bounded_opt_scenario(extracted: dict) -> dict:
     # Deal-specific FX: Saigon18 contract basis, 25,450 VND/USD.
     # Intentionally NOT the repo canonical 26,400 (see plans/2026-07-26-post-backlog-architecture-plan.md ASM-005).
     exchange_rate = _resolve_exchange_rate(load_vietnam_data(), caller_value=25450.0)
-    weighted_evn = sum(tou) / len(tou) if tou else 0.0
+    weighted_evn = load_weighted_evn_vnd_per_kwh(extracted)
 
     pv_min_kw = BASE_PV_KWP * PV_BOUND_FACTOR_LOW
     pv_max_kw = BASE_PV_KWP * PV_BOUND_FACTOR_HIGH
@@ -141,7 +142,9 @@ def build_saigon18_case3_bounded_opt_scenario(extracted: dict) -> dict:
             "total_rebate_per_kw": 0.0,
         },
         "ElectricUtility": {
-            "emissions_factor_series_lb_CO2_per_kwh": [0.92 * 0.453592 * (1.0 / 1000.0)]
+            "emissions_factor_series_lb_CO2_per_kwh": [
+                load_vietnam_data().emissions["grid_emission_factor_lb_CO2_per_kwh"]
+            ]
             * 8760,
         },
         "Financial": {
@@ -174,29 +177,10 @@ def build_saigon18_case3_bounded_opt_scenario(extracted: dict) -> dict:
 
 def build_22kv_two_part_scenario(extracted: dict) -> dict:
     """The bounded scenario on the 22 kV two-part tariff, without the hourly market series."""
-    energy_rates = []
-    for h in range(8760):
-        day = h // 24
-        hour = h % 24
-        weekday = day % 7 < 5
-        if weekday:
-            if 9 <= hour < 12 or 17 <= hour < 20:
-                energy_rates.append(3266.0)
-            elif 22 <= hour or hour < 4:
-                energy_rates.append(1146.0)
-            else:
-                energy_rates.append(1811.0)
-        else:
-            if 22 <= hour or hour < 4:
-                energy_rates.append(1146.0)
-            else:
-                energy_rates.append(1811.0)
-
     scenario = build_saigon18_case3_bounded_opt_scenario(extracted)
     scenario["_meta"]["lane"] = "bounded_optimization_22kv_two_part"
     scenario["_meta"]["tariff_branch"] = "22kv_two_part_evn"
     scenario["_tariff_branch"] = "22kv_two_part_evn"
-    scenario["ElectricTariff"]["tou_energy_rates_per_kwh"] = energy_rates
     del scenario["_market_series"]
     return scenario
 

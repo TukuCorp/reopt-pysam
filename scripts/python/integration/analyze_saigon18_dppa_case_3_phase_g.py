@@ -51,6 +51,7 @@ def _write(path: Path, data: dict) -> None:
 
 
 def main():
+    physical = _load(TOU_PHYSICAL_PATH)
     settlement = _load(SETTLEMENT_PATH)
     benchmark = _load(BENCHMARK_PATH)
     risk = _load(RISK_PATH)
@@ -58,11 +59,11 @@ def main():
     screening = _load(DEVELOPER_SCREENING_PATH)
     kv22_screening = _load(KV22_SCREENING_PATH)
 
-    tou_sett = settlement.get("tou", {}).get("settlement", settlement)
-    tou_phys = settlement.get("tou", {}).get("physical", {})
+    # The phase C/D artifacts are flat, one file per tariff branch.
+    tou_sett = settlement
 
     buyer_cost = tou_sett.get("total_buyer_payment_vnd", 0)
-    evn_cost = benchmark.get("tou", {}).get(
+    evn_cost = benchmark.get(
         "evn_total_cost_vnd", tou_sett.get("evn_total_cost_vnd", 0)
     )
     buyer_savings = evn_cost - buyer_cost
@@ -129,12 +130,13 @@ def main():
         )
 
     Tou_phys = {
-        "pv_kw": tou_phys.get("pv_size_kw", 4800.0),
-        "bess_kw": tou_phys.get("bess_power_kw", 1500.0),
-        "bess_kwh": tou_phys.get("bess_energy_kwh", 3300.0),
-        "capital_cost_usd": tou_phys.get("capital_usd", 0.0),
-        "lcc_usd": tou_phys.get("lcc_usd", 0.0),
-        "storage_floor_respected": True,
+        "pv_kw": physical["pv_size_kw"],
+        "bess_kw": physical["bess_power_kw"],
+        "bess_kwh": physical["bess_energy_kwh"],
+        "capital_cost_usd": physical["capital_usd"],
+        # The solve priced energy in VND and equipment in USD, so its LCC is in neither currency.
+        "lcc_usd": None,
+        "storage_floor_respected": physical["storage_floor_respected"],
     }
 
     combined = {
@@ -148,7 +150,7 @@ def main():
             "evn_counterfactual_vnd": evn_cost,
             "buyer_savings_vnd": buyer_savings,
             "blended_cost_vnd_per_kwh": tou_sett.get("blended_cost_vnd_per_kwh", 0),
-            "evn_blended_vnd_per_kwh": benchmark.get("tou", {}).get(
+            "evn_blended_vnd_per_kwh": benchmark.get(
                 "evn_blended_cost_vnd_per_kwh", 0
             ),
             "matched_quantity_kwh": tou_sett.get("matched_quantity_kwh", 0),
@@ -181,12 +183,12 @@ def main():
             "npv_usd": kv22_screening.get("decision", {}).get("npv_usd"),
         },
         "contract_risk": {
-            "matched_kwh": risk.get("tou", {}).get("matched_quantity_kwh", 0),
-            "shortfall_kwh": risk.get("tou", {}).get("shortfall_quantity_kwh", 0),
-            "excess_kwh": risk.get("tou", {}).get("excess_quantity_kwh", 0),
-            "cfd_per_kwh_vnd": risk.get("tou", {}).get("cfd_per_kwh_vnd", 0),
-            "strike_above_market": risk.get("tou", {}).get("strike_above_market", True),
-            "hours_negative_cfd": risk.get("tou", {}).get(
+            "matched_kwh": risk.get("matched_quantity_kwh", 0),
+            "shortfall_kwh": risk.get("shortfall_quantity_kwh", 0),
+            "excess_kwh": risk.get("excess_quantity_kwh", 0),
+            "cfd_per_kwh_vnd": risk.get("cfd_per_kwh_vnd", 0),
+            "strike_above_market": risk.get("strike_above_market", True),
+            "hours_negative_cfd": risk.get(
                 "hours_with_negative_cfd_credit", 0
             ),
         },

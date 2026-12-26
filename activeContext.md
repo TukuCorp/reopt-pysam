@@ -11,6 +11,45 @@
 architecture sprint (2026-09-02), rotated to
 [`docs/worklog/2026-09-02-architecture-sprint-archive.md`](docs/worklog/2026-09-02-architecture-sprint-archive.md).
 
+## Parked numbers (2026-12-25, branch `coop/parked-numbers`, not merged)
+
+Goal: let the owner take or leave each bug fix that moves a number. Each fix has its own commit and test.
+
+- [x] Re-measure every known bug, before and after
+- [x] Fix commits; golden files, baselines, `data/` and existing reports untouched
+- [x] Reviewed by a second Claude agent (not agy); its confirmed findings are fixed in follow-up commits
+- [x] Recomputed from the saved solves by Claude and agy, each without seeing the other's answers (2026-12-26)
+- [ ] Owner picks the commits to take, then the affected reports are rerun or marked superseded
+
+**Take these together, in this order**
+- Case 3 price: `4b31ba1`, `08f4ed0`, `9a389bc`, `57a794c`
+- Case 3 developer and buyer: `202af91`, `a5030b8`, `a8592f3`, `f1b0b23`, `cd52039`
+- July deck: `6f55e51`, `fe80548`, `1aaf854`, `964ed60`, `fdfce8c`
+- Factory A demand: `5a8a13b`, `b644680`
+- Tariff comparison: `703f412`, `02c5a04`, `01339df` (never `703f412` alone: it overwrites negotiated prices)
+- Skip `ae16299` and its revert `7ea21c9`: no real run was affected
+
+**Open, no fix made**
+- Case 3 phase F still includes PySAM's default construction financing, sized for a plant of about 100 MW. `zero_reference_plant_defaults=True` also removes ordinary costs such as insurance and debt fees.
+- `analyze_saigon18_dppa_case_3_phase_e.py` still settles on yearly averages and on CFMP. Do not quote its comparison.
+- The workbook also cuts the settled volume by about 4.6% for losses. The branch does not; it would move the buyer from about 0.67 to 0.64 billion VND a year.
+- `build_saigon18_dppa_case_3_phase_c.py`: prices the battery's energy capacity at $0/kWh, and mixes VND energy prices with USD equipment costs. Needs a new solve.
+- `generate_dppa_case_3_final_report.py` and the phase G note have old results typed into their text, so a rerun contradicts itself.
+- `pvwatts_battery.py`: `battery_can_grid_charge` is never passed to PySAM, and `equity_irr_fraction` uses cash before income tax.
+- `webapp/service.py`: the solve cache does not notice a policy file edited in place.
+- `single_owner.py`: the 0.5% yearly wear setting has no effect in PySAM. Fixing it moves golden results.
+- `sweep_56.py`: runs 44 scenarios. The deck says 56, but its own 12 strikes by 4 volumes make 48.
+- `5cd052e` commit message: PV output was not blank before the fix; the other five columns were.
+
+**What the 2026-12-26 recompute found**
+- Case 3 strike is 1,817.75 VND/kWh (EVN average 1,913.42). The first fix counted six peak hours a day; the workbook and Decision 14 have five.
+- Case 3 on the April solve: the buyer pays 0.67 billion VND a year more than EVN, and gets money back in 710 hours. The developer has an NPV of -$2.47 million and a lowest DSCR of 0.52. The solve itself mixes currencies, so treat all four as provisional.
+- The contract settles on FMP and energy is billed at CFMP, as in the source workbook and the July deck. The code used CFMP for both; phases C to D are fixed.
+- July deck, holds: cases 5 and 6 payback (within 0.2 years) and lowest DSCR (within 0.1), the four buyer figures on slide 25 (within 2 points), and that no strike passes all three tests.
+- July deck, does not hold in our model: at 1,400 VND/kWh the buyer passes (0.2% saving) and the lender fails (DSCR 1.08), while the deck has the buyer failing (-1.4%) and the lender passing (1.19 to 1.5). The seller IRR is lower at 1,400 (15.8% against 19%) and at 1,300 with 70% volume (14.0% against 17.9%; the lender fails in both, 0.99 against 1.14). The case 5 buyer figures also differ (13% more than EVN against about 9%; the larger battery is not modelled).
+- The repo's own deck check was wrong: opposite sign, solar shaped like the factory load, and charges for a 100 MW plant.
+- Not fixed: `calibrate_cases.py` reports a pre-tax IRR after debt and an NPV at a 10% real rate. The deck means an IRR before debt and a nominal rate, so do not compare them.
+
 ## Slop audit (2026-12-25)
 
 Goal: less code, exactly the same results.
@@ -78,7 +117,7 @@ Goal: check `export_rules` and `regimes` against the official texts before 18 Ja
 **For the owner, each moves numbers**
 - `coop/export-prices-2026-11`: the ceiling prices of Decision 2946. DPPA Case 1 uses the ceiling as its price, so it goes from 1,149.86 to 1,254.97 VND/kWh. Decide whether it should still use the ceiling at all.
 - `coop/sam-derate`: SAM's `derate` is a percentage, so the value 1 removed 1% of the energy from every `run_single_owner_model` run. On the April Case 3 solve the NPV goes from -$2.470 to -$2.436 million.
-- Panel wear: the code sets 0.5% a year where SAM ignores it, so these runs assume none. The July deck checks cite that line as proof of 0.5%.
+- Panel wear: the code sets 0.5% a year where SAM ignores it. Runs fed from a REopt solve already carry average wear, because REopt builds 0.5% a year into its output; other runs assume none. The July deck checks cite the ignored line as proof of 0.5%.
 - Surplus price: a newspaper reports 844.8 VND/kWh for 2025. The repo uses 671 in the data, `market_prices` and the settlement presets. Confirm it against the market operator's letter 205 first.
 
 ## Environment

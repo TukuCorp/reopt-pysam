@@ -78,9 +78,9 @@ def _math_html(artifacts: dict) -> str:
     ip = artifacts["input_package"]
     return f"""<table>
 <tr><th>Computation</th><th>Formula</th><th>Result</th></tr>
-<tr><td>CFMP conversion</td><td>cfmp_vnd_per_mwh / 1000</td><td>VND/kWh scale ({ip["market"]["cfmp_annual_mean_vnd_per_kwh"]:.4f} mean)</td></tr>
-<tr><td>TOU construction</td><td>Weekday peak 9-12,17-20; offpeak 22-4; else standard</td><td>3-tier 8760 series</td></tr>
-<tr><td>Weighted EVN</td><td>mean(tou_series)</td><td>{ip["tariff"]["weighted_evn_vnd_per_kwh"]:.2f} VND/kWh</td></tr>
+<tr><td>CFMP conversion</td><td>cfmp_vnd_per_mwh, already VND/kWh despite its name</td><td>VND/kWh scale ({ip["market"]["cfmp_annual_mean_vnd_per_kwh"]:.4f} mean)</td></tr>
+<tr><td>TOU construction</td><td>Monday-Saturday peak 9-11, 17-20; offpeak 22-4; else standard</td><td>3-tier 8760 series</td></tr>
+<tr><td>Weighted EVN</td><td>average over the load</td><td>{ip["tariff"]["weighted_evn_vnd_per_kwh"]:.2f} VND/kWh</td></tr>
 <tr><td>Scale hook</td><td>load_kwh * (target / current)</td><td>Preserves hourly shape</td></tr>
 </table>"""
 
@@ -88,8 +88,8 @@ def _math_html(artifacts: dict) -> str:
 def _tools_html() -> str:
     return """<ul>
 <li><code>load_saigon18_load_series()</code> — 8760 kW load from extracted JSON</li>
-<li><code>load_saigon18_cfmp_series()</code> — CFMP VND/MWh to VND/kWh conversion</li>
-<li><code>load_saigon18_fmp_series()</code> — FMP VND/MWh to VND/kWh conversion</li>
+<li><code>load_saigon18_cfmp_series()</code> — CFMP in VND/kWh</li>
+<li><code>load_saigon18_fmp_series()</code> — FMP in VND/kWh</li>
 <li><code>load_saigon18_tou_series()</code> — TOU from tariff assumptions (peak/std/offpeak)</li>
 <li><code>scale_load_to_annual_kwh()</code> — uniform scaling preserving shape</li>
 <li><code>build_dppa_case_3_input_package()</code> — canonical data package with site-consistency metadata</li>

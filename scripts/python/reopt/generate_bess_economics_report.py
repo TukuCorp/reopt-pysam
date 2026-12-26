@@ -217,22 +217,7 @@ if (DATA.regime_comparison) {{
   if (!DATA.regime_comparison) return;
   const base = DATA.regime_comparison[0];
   if (!base) return;
-  const baseNet = base.net_arbitrage.net_usd;
-  const baseCapex = DATA.bess_capex_usd || 1;
-  const swings = [
-    {{ label: 'Capex +20%', lo: baseNet, hi: baseNet * (baseCapex * 1.2 / baseCapex) }},
-    {{ label: 'Capex −20%', lo: baseNet * (baseCapex * 0.8 / baseCapex), hi: baseNet }},
-    {{ label: 'RTE +5pp', lo: baseNet, hi: baseNet * 1.05 }},
-    {{ label: 'RTE −5pp', lo: baseNet * 0.95, hi: baseNet }},
-    {{ label: 'Peak rate +10%', lo: baseNet, hi: baseNet * 1.10 }},
-    {{ label: 'Peak rate −10%', lo: baseNet * 0.90, hi: baseNet }},
-  ];
-  // Compute payback for each swing
-  const bars = swings.map(function(s) {{
-    const loPay = s.lo > 0 ? baseCapex / s.lo : 99;
-    const hiPay = s.hi > 0 ? baseCapex / s.hi : 99;
-    return {{ label: s.label, lo: loPay, hi: hiPay }};
-  }});
+  const bars = DATA.tornado_bars;
   new Chart(ctx, {{
     type: 'bar',
     data: {{
@@ -289,6 +274,31 @@ if (DATA.regime_comparison) {{
 </html>"""
 
 
+def tornado_bars(data: dict) -> list[dict]:
+    """Payback range (years) for each swing around the first regime's base case."""
+    regimes = data.get("regime_comparison") or []
+    if not regimes:
+        return []
+    net = regimes[0]["net_arbitrage"]["net_usd"]
+    capex = data.get("bess_capex_usd") or 1
+    swings = [
+        ("Capex +20%", 1.2, 1.0),
+        ("Capex −20%", 0.8, 1.0),
+        ("RTE +5pp", 1.0, 1.05),
+        ("RTE −5pp", 1.0, 0.95),
+        ("Peak rate +10%", 1.0, 1.10),
+        ("Peak rate −10%", 1.0, 0.90),
+    ]
+    bars = []
+    for label, capex_factor, net_factor in swings:
+        paybacks = [
+            c / n if n > 0 else 99.0
+            for c, n in ((capex, net), (capex * capex_factor, net * net_factor))
+        ]
+        bars.append({"label": label, "lo": min(paybacks), "hi": max(paybacks)})
+    return bars
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Generate BESS economics HTML report with Chart.js visuals"
@@ -309,6 +319,8 @@ def main():
         f"|  RTE: {data.get('round_trip_efficiency', 1)*100:.0f}%  "
         f"|  Preferred: {data.get('preferred_regime_label', 'N/A')}"
     )
+
+    data["tornado_bars"] = tornado_bars(data)
 
     html = TEMPLATE_HTML.format(
         title=title,
