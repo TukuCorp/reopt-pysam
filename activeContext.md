@@ -59,7 +59,27 @@ Goal: shorter waits for agents and CI, and no more red weekly runs.
 - The full local gate (ruff, mypy, suite in three parts) went from 130, 107 and 98 s to 64, 64 and 58 s, mostly from a cheaper coverage tracer that records the same lines. CI's 3.10 leg cannot use it.
 - Portable suite: 821 passed, 21 deselected, 2 xfailed.
 
-**For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18.
+**For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18. Done 2026-12-26, next section.
+
+## Policy check and faster finance runs (2026-12-26)
+
+Goal: check `export_rules` and `regimes` against the official texts before 18 January, and make one measured saving.
+
+- [x] Read Decree 243, Decision 963 and Decision 2946 as signed; differences are in `docs/regulatory-watch.md`
+- [x] New ceiling prices as data on their own branch
+- [x] `run_single_owner_model` no longer runs SAM's generation model, which only passed our profile on
+- [ ] Owner decides on the two branches, the ceiling and the surplus price below
+
+**Results**
+- The 50% surplus cap and the peak hours match. The solar ceiling prices changed on 2026-11-05 and are out of date here.
+- Private-wire contract prices are now negotiated freely. The ceilings limit only surplus sold to EVN.
+- One finance run takes about a fifth of the time, with all 543 SAM outputs identical. The Case 3 analysis went from 56 s to 17.5 s.
+
+**For the owner, each moves numbers**
+- `coop/export-prices-2026-11`: the ceiling prices of Decision 2946. DPPA Case 1 uses the ceiling as its price, so it goes from 1,149.86 to 1,254.97 VND/kWh. Decide whether it should still use the ceiling at all.
+- `coop/sam-derate`: SAM's `derate` is a percentage, so the value 1 removed 1% of the energy from every `run_single_owner_model` run. On the April Case 3 solve the NPV goes from -$2.470 to -$2.436 million.
+- Panel wear: the code sets 0.5% a year where SAM ignores it, so these runs assume none. The July deck checks cite that line as proof of 0.5%.
+- Surplus price: a newspaper reports 844.8 VND/kWh for 2025. The repo uses 671 in the data, `market_prices` and the settlement presets. Confirm it against the market operator's letter 205 first.
 
 ## Environment
 - PySAM 7.1.0 + python-pptx 1.0.2 live in the repo **`.venv` (Python 3.12)** — use `.venv\Scripts\python.exe` for PySAM/PVWatts, the deck pipeline, and the test suite. System Python 3.14 has no PySAM wheel (code falls back to a synthetic profile).
