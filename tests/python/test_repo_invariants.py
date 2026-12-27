@@ -128,3 +128,62 @@ def test_scripts_import_only_names_the_package_has():
                 ):
                     missing.append(f"{path}:{node.lineno} {node.module}.{alias.name}")
     assert not missing
+
+
+NUMBER_FALLBACK_CAP = 110  # 2026-12-28 count. Lower it when you remove one; never raise it.
+
+
+def _trees(*folders: str) -> dict[str, ast.Module]:
+    return {
+        path: ast.parse((REPO_ROOT / path).read_text(encoding="utf-8"))
+        for folder in folders
+        for path in _tracked_files(folder)
+        if path.endswith(".py")
+    }
+
+
+def _has_number(node: ast.AST) -> bool:
+    return any(isinstance(n, ast.Constant) and type(n.value) in (int, float) for n in ast.walk(node))
+
+
+def _is_get(node: ast.AST) -> bool:
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+
+
+def test_no_new_number_stands_in_for_a_missing_value():
+    """`.get(key, 4800.0)` and `except: return 2000.0` hide a wrong key or a failed load: Case 3 once
+    reported an EVN price of 0, and procurement a flat 2,000 VND/kWh (87f1135, 8863b32).
+    Read the key directly, or let the error through."""
+    found = []
+    for path, tree in _trees("src/python/reopt_pysam_vn/integration", "scripts/python/integration").items():
+        for node in ast.walk(tree):
+            if _is_get(node) and len(node.args) == 2 and _has_number(node.args[1]):
+                found.append(f"{path}:{node.lineno}")
+            elif isinstance(node, ast.ExceptHandler):
+                returns = [n for n in ast.walk(node) if isinstance(n, ast.Return) and n.value]
+                found += [f"{path}:{n.lineno}" for n in returns if _has_number(n.value)]
+    assert len(found) == NUMBER_FALLBACK_CAP, (
+        f"{len(found)} number fallbacks, cap {NUMBER_FALLBACK_CAP}. Over: remove the new one. Under: lower the cap."
+    )
+
+
+def test_pysam_outputs_are_read_by_names_that_exist():
+    """A misspelt output name reads as None, so Case 3's developer NPV and IRR were always empty (a5030b8)."""
+    written = {
+        n.value
+        for tree in _trees("src/python/reopt_pysam_vn/pysam").values()
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+    unknown = []
+    for path, tree in _trees("src/python/reopt_pysam_vn/integration", "scripts/python/integration").items():
+        for node in ast.walk(tree):
+            if not (_is_get(node) and node.args and isinstance(node.args[0], ast.Constant)):
+                continue
+            source = node.func.value
+            from_outputs = (isinstance(source, ast.Name) and source.id == "outputs") or (
+                _is_get(source) and isinstance(source.args[0], ast.Constant) and source.args[0].value == "outputs"
+            )
+            if from_outputs and node.args[0].value not in written:
+                unknown.append(f"{path}:{node.lineno} {node.args[0].value}")
+    assert not unknown

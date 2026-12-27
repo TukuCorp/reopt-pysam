@@ -38,7 +38,7 @@ $env:NREL_DEVELOPER_API_KEY = "your-key"
 $env:NREL_DEVELOPER_EMAIL   = "your-email"
 
 # Localhost UI
-python -m reopt_pysam_vn.webapp
+python -m uvicorn reopt_pysam_vn.webapp:app --host 127.0.0.1 --port 8000
 ```
 
 The legacy Julia layer under `legacy/julia/` remains for offline solves and the Decree 57/243 export-cap constraint. It is not on the primary path and CI does not run it.
