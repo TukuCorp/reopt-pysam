@@ -187,3 +187,72 @@ def test_pysam_outputs_are_read_by_names_that_exist():
             if from_outputs and node.args[0].value not in written:
                 unknown.append(f"{path}:{node.lineno} {node.args[0].value}")
     assert not unknown
+
+
+# General engine modules under src/python/reopt_pysam_vn/integration/.
+# Any other .py module in that package is a per-deal case module.
+GENERAL_INTEGRATION_MODULES = frozenset({
+    "__init__",
+    "assumptions",
+    "bridge",
+    "dppa_settlement_design",
+    "market_reference",
+    "matching",
+    "procurement",
+    "project_catalog",
+    "settlement",
+    "strike_search",
+})
+CASE_MODULE_CAP = 9  # 2027-01-02 count. Lower it when a case module is retired; never raise it.
+CASE_MODULE_SCRIPT_IMPORT_CAP = 23  # 2027-01-02 count (down from 25 after Case 3 moved onto analysis).
+
+
+def _case_module_names() -> set[str]:
+    return {
+        Path(path).stem
+        for path in _tracked_files("src/python/reopt_pysam_vn/integration")
+        if path.endswith(".py") and Path(path).stem not in GENERAL_INTEGRATION_MODULES
+    }
+
+
+def _scripts_importing_case_modules(case_modules: set[str]) -> list[str]:
+    importing = []
+    for path, tree in _trees("scripts/python").items():
+        found = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                parts = node.module.split(".")
+                if any(mod in parts for mod in case_modules):
+                    found = True
+                    break
+                if node.module == "reopt_pysam_vn.integration" and any(
+                    alias.name in case_modules for alias in node.names
+                ):
+                    found = True
+                    break
+            elif isinstance(node, ast.Import):
+                if any(mod in alias.name.split(".") for alias in node.names for mod in case_modules):
+                    found = True
+                    break
+        if found:
+            importing.append(path)
+    return sorted(importing)
+
+
+def test_case_module_count_cannot_grow():
+    """A new deal extends the general path instead of adding a one-off case module."""
+    case_modules = sorted(_case_module_names())
+    assert len(case_modules) == CASE_MODULE_CAP, (
+        f"{len(case_modules)} case modules ({case_modules}), cap {CASE_MODULE_CAP}. "
+        "Over: express the deal on reopt_pysam_vn.analysis. Under: lower the cap."
+    )
+
+
+def test_scripts_importing_case_modules_cannot_grow():
+    """Scripts should call reopt_pysam_vn.analysis rather than importing per-deal case modules."""
+    case_modules = _case_module_names()
+    importing = _scripts_importing_case_modules(case_modules)
+    assert len(importing) == CASE_MODULE_SCRIPT_IMPORT_CAP, (
+        f"{len(importing)} scripts import case modules, cap {CASE_MODULE_SCRIPT_IMPORT_CAP}. "
+        f"Over: route through reopt_pysam_vn.analysis. Under: lower the cap. Scripts: {importing}"
+    )

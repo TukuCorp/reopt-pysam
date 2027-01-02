@@ -17,10 +17,17 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
+from reopt_pysam_vn.analysis.developer_finance import (
+    DeveloperFinanceSpec,
+    run_developer_finance,
+)
 from reopt_pysam_vn.analysis.offsite_dppa import OrchestratorContext, OrchestratorInputError
 from reopt_pysam_vn.analysis.types import DealConfig
+from reopt_pysam_vn.common.series import reopt_delivered_energy_series
 from reopt_pysam_vn.integration.settlement import (
     ContractParams,
+    HourlySeries,
+    MarketReference,
     build_settlement_inputs,
     compute_buyer_benchmark_typed,
     compute_hourly_settlement_typed,
@@ -135,19 +142,243 @@ def _contract_mode(deal_config: DealConfig) -> str:
     return "private_wire"
 
 
-def _resolve_strike_vnd_kwh(extracted: dict[str, Any], deal_config: DealConfig) -> float:
+def _resolve_strike_vnd_kwh(
+    extracted: dict[str, Any],
+    deal_config: DealConfig,
+    *,
+    weighted_evn_vnd_per_kwh: float | None = None,
+) -> float:
     contract = deal_config.contract or {}
     strike = contract.get("strike_vnd_per_kwh")
     if strike is not None:
         return float(strike)
+    discount = contract.get("strike_discount_fraction")
+    if discount is not None:
+        if weighted_evn_vnd_per_kwh is None:
+            raise OrchestratorInputError(
+                "contract['strike_discount_fraction'] requires a weighted EVN tariff price."
+            )
+        return float(weighted_evn_vnd_per_kwh) * (1.0 - float(discount))
     weighted = (extracted.get("benchmark") or {}).get("weighted_evn_price_vnd_per_kwh")
     if weighted is not None:
         return float(weighted)
     raise OrchestratorInputError(
         "generic offsite analysis needs a strike price; set "
-        "deal_config.contract['strike_vnd_per_kwh'] or supply "
+        "deal_config.contract['strike_vnd_per_kwh'], "
+        "deal_config.contract['strike_discount_fraction'], or supply "
         "extracted['benchmark']['weighted_evn_price_vnd_per_kwh']."
     )
+
+
+def _resolve_tariff_series(
+    extracted: dict[str, Any],
+    deal_config: DealConfig,
+    vn: Any,
+) -> list[float]:
+    tariff = (extracted.get("evn_tariff") or {}).get("tou_energy_rates_vnd_per_kwh")
+    if isinstance(tariff, list):
+        return _pad_to_8760(tariff)
+
+    contract = deal_config.contract or {}
+    if contract.get("tariff_source") == "extracted_assumptions":
+        from reopt_pysam_vn.reopt.preprocess import build_tou_series_from_rates
+
+        assumptions = extracted.get("assumptions")
+        if not isinstance(assumptions, dict):
+            raise OrchestratorInputError(
+                "contract['tariff_source'] == 'extracted_assumptions' requires extracted['assumptions']."
+            )
+        required = (
+            "tariff_peak_vnd_per_kwh",
+            "tariff_standard_vnd_per_kwh",
+            "tariff_offpeak_vnd_per_kwh",
+        )
+        missing = [key for key in required if key not in assumptions or assumptions[key] is None]
+        if missing:
+            raise OrchestratorInputError(
+                "extracted['assumptions'] missing tariff rate(s): " + ", ".join(missing)
+            )
+        tariff_regime_id = str(
+            contract.get("tariff_regime_id") or contract.get("regime_id") or _DEFAULT_REGIME_ID
+        )
+        data_year = int(extracted.get("data_year") or 2024)
+        return _pad_to_8760(
+            build_tou_series_from_rates(
+                vn,
+                peak_vnd_per_kwh=float(assumptions["tariff_peak_vnd_per_kwh"]),
+                standard_vnd_per_kwh=float(assumptions["tariff_standard_vnd_per_kwh"]),
+                offpeak_vnd_per_kwh=float(assumptions["tariff_offpeak_vnd_per_kwh"]),
+                regime_id=tariff_regime_id,
+                year=data_year,
+            )
+        )
+
+    raise OrchestratorInputError(
+        "generic offsite analysis needs extracted['evn_tariff']['tou_energy_rates_vnd_per_kwh'] "
+        "(an hourly EVN retail series in VND/kWh)."
+    )
+
+
+def _scale_market_series(raw: list[Any], units: str) -> list[float]:
+    padded = _pad_to_8760([float(v) for v in raw])
+    if units == "vnd_per_kwh":
+        return padded
+    if units == "vnd_per_mwh":
+        return [v / 1_000.0 for v in padded]
+    raise OrchestratorInputError(
+        f"unsupported market_price_units {units!r}; expected 'vnd_per_kwh' or 'vnd_per_mwh'."
+    )
+
+
+def _resolve_market_and_energy_prices(
+    extracted: dict[str, Any],
+    deal_config: DealConfig,
+    tariff_kw: list[float],
+    vn: Any,
+) -> tuple[MarketReference, list[float] | None]:
+    contract = deal_config.contract or {}
+    settlement_src = contract.get("settlement_price_source")
+    energy_src = contract.get("energy_price_source")
+    if settlement_src or energy_src:
+        units = str(contract.get("market_price_units") or "vnd_per_mwh")
+        key_for = {"fmp": "fmp_vnd_per_mwh", "cfmp": "cfmp_vnd_per_mwh"}
+        settle_name = str(settlement_src or "fmp")
+        if settle_name not in key_for:
+            raise OrchestratorInputError(f"unknown settlement_price_source {settle_name!r}")
+        raw_settle = extracted.get(key_for[settle_name])
+        if not isinstance(raw_settle, list) or not raw_settle:
+            raise OrchestratorInputError(
+                f"missing required market series extracted[{key_for[settle_name]!r}]"
+            )
+        settle_series = _scale_market_series(raw_settle, units)
+        market = MarketReference(
+            series_vnd_per_kwh=HourlySeries(values=tuple(settle_series)),
+            reference_type="fmp" if settle_name == "fmp" else "cfmp",
+            proxy_fraction_of_evn=None,
+            method=f"extracted_{settle_name}_{units}",
+            notes=(f"{settle_name.upper()} series supplied in {units}.",),
+        )
+        energy_series: list[float] | None = None
+        if energy_src:
+            energy_name = str(energy_src)
+            if energy_name not in key_for:
+                raise OrchestratorInputError(f"unknown energy_price_source {energy_name!r}")
+            raw_energy = extracted.get(key_for[energy_name])
+            if not isinstance(raw_energy, list) or not raw_energy:
+                raise OrchestratorInputError(
+                    f"missing required market series extracted[{key_for[energy_name]!r}]"
+                )
+            energy_series = _scale_market_series(raw_energy, units)
+        return market, energy_series
+
+    benchmark_block = extracted.get("benchmark") or {}
+    market = resolve_market_reference(
+        retail_vnd_per_kwh=tariff_kw,
+        cfmp_vnd_per_mwh=extracted.get("cfmp_vnd_per_mwh"),
+        fmp_vnd_per_mwh=extracted.get("fmp_vnd_per_mwh"),
+        weighted_evn_price_vnd_per_kwh=benchmark_block.get("weighted_evn_price_vnd_per_kwh"),
+        wholesale_rate_vnd_per_kwh=benchmark_block.get("wholesale_rate_vnd_per_kwh"),
+        vn=vn,
+    )
+    return market, None
+
+
+def _buyer_bill_dict(
+    loads_kw: list[float],
+    delivered_kw: list[float],
+    tariff_kw: list[float],
+    market: MarketReference,
+    params: ContractParams,
+    exchange_rate_vnd_per_usd: float,
+    energy_price_kw: list[float] | None,
+) -> dict[str, Any]:
+    inputs = build_settlement_inputs(
+        loads_kw=loads_kw,
+        generation_kw=delivered_kw,
+        tariff_vnd_per_kwh=tariff_kw,
+        market=market,
+        contract=params,
+        exchange_rate_vnd_per_usd=exchange_rate_vnd_per_usd,
+        energy_price_vnd_per_kwh=energy_price_kw,
+    )
+    year = compute_hourly_settlement_typed(inputs).annual_summary
+    evn = sum(kw * rate for kw, rate in zip(loads_kw, tariff_kw))
+    matched = float(year["matched_mwh"]) * 1000.0
+    extra = float(year["buyer_cost_vnd"]) - evn
+    return {
+        "load_kwh": sum(loads_kw),
+        "matched_kwh": matched,
+        "bill_vnd": float(year["buyer_cost_vnd"]),
+        "evn_bill_vnd": evn,
+        "extra_cost_vnd": extra,
+        "extra_cost_fraction": extra / evn if evn else 0.0,
+        "break_even_strike_vnd": params.strike_vnd_kwh - extra / matched if matched else None,
+    }
+
+
+def _run_buyer_sensitivities(
+    specs: list[dict[str, Any]],
+    *,
+    loads_kw: list[float],
+    delivered_kw: list[float],
+    tariff_kw: list[float],
+    market: MarketReference,
+    base_params: ContractParams,
+    exchange_rate_vnd_per_usd: float,
+    energy_price_kw: list[float] | None,
+    vn: Any,
+) -> dict[str, dict[str, Any]]:
+    from dataclasses import replace
+
+    from reopt_pysam_vn.reopt.preprocess import build_evn_tou_series_vnd_per_kwh
+
+    out: dict[str, dict[str, Any]] = {}
+    for entry in specs:
+        name = str(entry["name"])
+        kind = str(entry["kind"])
+        if kind == "volume_loss":
+            divisor = float(entry["loss_divisor"])
+            scaled = [kwh / divisor for kwh in delivered_kw]
+            out[name] = {
+                "strike_vnd_per_kwh": base_params.strike_vnd_kwh,
+                **_buyer_bill_dict(
+                    loads_kw,
+                    scaled,
+                    tariff_kw,
+                    market,
+                    base_params,
+                    exchange_rate_vnd_per_usd,
+                    energy_price_kw,
+                ),
+            }
+        elif kind == "tariff_regime":
+            alt_tariff = build_evn_tou_series_vnd_per_kwh(
+                vn,
+                customer_type=str(entry["customer_type"]),
+                voltage_level=str(entry["voltage_level"]),
+                regime_id=str(entry.get("regime_id") or _DEFAULT_REGIME_ID),
+                year=int(entry.get("year") or 2024),
+            )
+            alt_avg = sum(kw * rate for kw, rate in zip(loads_kw, alt_tariff)) / sum(loads_kw)
+            discount = float(entry["strike_discount_fraction"])
+            alt_strike = alt_avg * (1.0 - discount)
+            alt_params = replace(base_params, strike_vnd_kwh=alt_strike)
+            out[name] = {
+                "evn_average_vnd_per_kwh": alt_avg,
+                "strike_vnd_per_kwh": alt_strike,
+                **_buyer_bill_dict(
+                    loads_kw,
+                    delivered_kw,
+                    alt_tariff,
+                    market,
+                    alt_params,
+                    exchange_rate_vnd_per_usd,
+                    energy_price_kw,
+                ),
+            }
+        else:
+            raise OrchestratorInputError(f"unknown buyer sensitivity kind {kind!r}")
+    return out
 
 
 def build_generic_offsite_artifact(
@@ -156,9 +387,9 @@ def build_generic_offsite_artifact(
     """Assemble the generic offsite result in the ``OffsiteDppaResult`` block
     vocabulary per S3.
 
-    Speaks the declared orchestrator contract. The generic path is directional
-    and does not run a PySAM developer screen, so it uses only
-    ``ctx.deal_config`` and ignores the rest of the context.
+    Speaks the declared orchestrator contract. Supports both directional
+    deals (without REopt results or developer finance) and REopt-backed deals
+    with optional PySAM Single Owner developer screening and strike search.
     """
     deal_config = ctx.deal_config
 
@@ -168,55 +399,139 @@ def build_generic_offsite_artifact(
             f"generic offsite analysis needs extracted['loads_kw'] with exactly 8760 "
             f"values; got {len(loads_kw) if isinstance(loads_kw, list) else type(loads_kw).__name__}."
         )
-
-    generation = build_generic_generation_profile(extracted, deal_config)
-    generation_kw = generation["series_kw"]
-    generation_warnings: list[str] = list(generation.get("warnings", []))
-    provenance: dict[str, Any] = dict(generation.get("provenance", {}))
-
-    tariff = extracted.get("evn_tariff", {}).get("tou_energy_rates_vnd_per_kwh")
-    if not isinstance(tariff, list):
-        raise OrchestratorInputError(
-            "generic offsite analysis needs extracted['evn_tariff']['tou_energy_rates_vnd_per_kwh'] "
-            "(an hourly EVN retail series in VND/kWh)."
-        )
-    tariff_kw = _pad_to_8760(tariff)
+    loads_float = [float(v) for v in loads_kw]
 
     from reopt_pysam_vn.common.assumptions import exchange_rate as _resolve_fx
     from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
 
     vn = load_vietnam_data()
-    benchmark_block = extracted.get("benchmark") or {}
-    market = resolve_market_reference(
-        retail_vnd_per_kwh=tariff_kw,
-        cfmp_vnd_per_mwh=extracted.get("cfmp_vnd_per_mwh"),
-        fmp_vnd_per_mwh=extracted.get("fmp_vnd_per_mwh"),
-        weighted_evn_price_vnd_per_kwh=benchmark_block.get(
-            "weighted_evn_price_vnd_per_kwh"
-        ),
-        wholesale_rate_vnd_per_kwh=benchmark_block.get("wholesale_rate_vnd_per_kwh"),
-        vn=vn,
+    tariff_kw = _resolve_tariff_series(extracted, deal_config, vn)
+    total_load = sum(loads_float)
+    weighted_evn = (
+        sum(kw * rate for kw, rate in zip(loads_float, tariff_kw)) / total_load
+        if total_load
+        else 0.0
     )
+
+    plant_cfg = deal_config.plant or {}
+    reopt_summary: dict[str, Any] | None = None
+    if plant_cfg.get("generation_source") == "reopt_results":
+        if ctx.results is None:
+            raise OrchestratorInputError(
+                "plant['generation_source'] == 'reopt_results' requires `results` (a REopt solve output)."
+            )
+        pv_block = ctx.results.get("PV")
+        if not isinstance(pv_block, dict):
+            raise OrchestratorInputError("REopt `results` missing required 'PV' block.")
+        bess_block = ctx.results.get("ElectricStorage") or {}
+        if "size_kw" not in pv_block or pv_block["size_kw"] is None:
+            raise OrchestratorInputError("REopt `results['PV']` missing required field 'size_kw'.")
+        pv_kw = float(pv_block["size_kw"])
+        bess_kw = float(bess_block.get("size_kw") or 0.0)
+        bess_kwh = float(bess_block.get("size_kwh") or 0.0)
+        sizes = {"pv_kw": pv_kw, "bess_kw": bess_kw, "bess_kwh": bess_kwh}
+        if pv_kw < 1.0:
+            return {
+                "case": deal_config.case,
+                "model": _MODEL,
+                "deal": {"case": deal_config.case, "sizes": sizes},
+                "base_settlement": {},
+                "strike_sweep": {},
+                "adder_sensitivity": {},
+                "regime_stress": {},
+                "decision": {"plant_built": False},
+                "quality": {
+                    "basis": "reopt_zero_plant",
+                    "orchestrator": "generic_vn_dppa",
+                    "solar_profile_source": "reopt_results",
+                    "warnings": ["REopt solve selected less than 1 kW of PV; no plant built."],
+                },
+                "case_summary": {"sizes": sizes},
+            }
+
+        if pv_block.get("year_one_energy_produced_kwh") is None:
+            raise OrchestratorInputError(
+                "REopt `results['PV']` missing required field 'year_one_energy_produced_kwh'."
+            )
+        fin_block = ctx.results.get("Financial")
+        if not isinstance(fin_block, dict) or fin_block.get("npv") is None:
+            raise OrchestratorInputError(
+                "REopt `results['Financial']` missing required field 'npv'."
+            )
+
+        raw_delivered = reopt_delivered_energy_series(ctx.results)
+        first_year = 1.0
+        if plant_cfg.get("undo_reopt_degradation"):
+            if pv_block.get("annual_energy_produced_kwh") is None:
+                raise OrchestratorInputError(
+                    "REopt `results['PV']` missing required field 'annual_energy_produced_kwh' "
+                    "for undo_reopt_degradation."
+                )
+            year_one = float(pv_block["year_one_energy_produced_kwh"])
+            annual = float(pv_block["annual_energy_produced_kwh"])
+            if annual <= 0.0:
+                raise OrchestratorInputError(
+                    f"REopt `results['PV']['annual_energy_produced_kwh']` must be positive, got {annual}."
+                )
+            first_year = year_one / annual
+            generation_kw = [min(kw * first_year, used) for kw, used in zip(raw_delivered, loads_float)]
+        else:
+            generation_kw = raw_delivered
+
+        reopt_summary = {
+            "sizes": sizes,
+            "solar_made_kwh": float(pv_block["year_one_energy_produced_kwh"]),
+            "delivered_kwh": sum(generation_kw),
+            "through_battery_kwh": first_year * sum(bess_block.get("storage_to_load_series_kw") or [0.0]),
+            "npv_to_a_self_owner_usd": float(fin_block["npv"]),
+        }
+        generation_source = "reopt_results"
+        generation_warnings: list[str] = []
+        provenance: dict[str, Any] = {}
+    else:
+        generation = build_generic_generation_profile(extracted, deal_config)
+        generation_kw = generation["series_kw"]
+        generation_source = str(generation["source"])
+        generation_warnings = list(generation.get("warnings", []))
+        provenance = dict(generation.get("provenance", {}))
+
+    market, energy_price_kw = _resolve_market_and_energy_prices(extracted, deal_config, tariff_kw, vn)
     market_type = market.reference_type
 
-    regime_id = (deal_config.contract or {}).get("regime_id", _DEFAULT_REGIME_ID)
+    contract_cfg = deal_config.contract or {}
+    regime_id = str(contract_cfg.get("regime_id") or _DEFAULT_REGIME_ID)
     mode = _contract_mode(deal_config)
-    strike_vnd_kwh = _resolve_strike_vnd_kwh(extracted, deal_config)
-    overrides: dict[str, Any] = {"excess_treatment": "export_at_surplus"}
-    dppa_adder = (deal_config.contract or {}).get("dppa_adder_vnd_per_kwh")
+    strike_vnd_kwh = _resolve_strike_vnd_kwh(
+        extracted, deal_config, weighted_evn_vnd_per_kwh=weighted_evn
+    )
+    overrides: dict[str, Any] = {
+        "excess_treatment": str(contract_cfg.get("excess_treatment") or "export_at_surplus"),
+    }
+    dppa_adder = contract_cfg.get("dppa_adder_vnd_per_kwh")
     if dppa_adder is not None:
         overrides["dppa_adder_vnd_kwh"] = float(dppa_adder)
+    kpp_pct = contract_cfg.get("kpp_pct")
+    if kpp_pct is not None:
+        overrides["kpp_pct"] = float(kpp_pct)
     params = ContractParams.from_regime(
         regime_id, mode=mode, strike_vnd_kwh=strike_vnd_kwh, vn=vn, **overrides
     )
 
+    caller_fx = (deal_config.finance or {}).get("exchange_rate_vnd_per_usd")
+    fx = _resolve_fx(
+        vn,
+        caller_value=float(caller_fx) if caller_fx is not None else None,
+        extracted=extracted,
+    )
+
     inputs = build_settlement_inputs(
-        loads_kw=loads_kw,
+        loads_kw=loads_float,
         generation_kw=generation_kw,
         tariff_vnd_per_kwh=tariff_kw,
         market=market,
         contract=params,
-        exchange_rate_vnd_per_usd=_resolve_fx(vn, extracted=extracted),
+        exchange_rate_vnd_per_usd=fx,
+        energy_price_vnd_per_kwh=energy_price_kw,
     )
     settlement = compute_hourly_settlement_typed(inputs)
     typed_benchmark = compute_buyer_benchmark_typed(inputs)
@@ -229,8 +544,68 @@ def build_generic_offsite_artifact(
     annual_summary = dict(settlement.annual_summary)
     annual_summary["buyer_savings_vs_evn_vnd"] = savings
 
-    strike_points = [strike_vnd_kwh * (0.6 + 0.8 * i / 20.0) for i in range(21)]
-    sweep = run_strike_sweep_typed(inputs, strike_points)
+    matched_kwh = float(annual_summary["matched_mwh"]) * 1000.0
+    extra_cost = -savings
+    buyer_summary: dict[str, Any] = {
+        "load_kwh": total_load,
+        "matched_kwh": matched_kwh,
+        "bill_vnd": float(annual_summary["buyer_cost_vnd"]),
+        "evn_bill_vnd": float(benchmark["evn_only_cost_vnd"]),
+        "extra_cost_vnd": extra_cost,
+        "extra_cost_fraction": extra_cost / benchmark["evn_only_cost_vnd"] if benchmark["evn_only_cost_vnd"] else 0.0,
+        "break_even_strike_vnd": strike_vnd_kwh - extra_cost / matched_kwh if matched_kwh else None,
+    }
+
+    buyer_sens_specs = contract_cfg.get("buyer_sensitivities") or []
+    buyer_sens = (
+        _run_buyer_sensitivities(
+            buyer_sens_specs,
+            loads_kw=loads_float,
+            delivered_kw=generation_kw,
+            tariff_kw=tariff_kw,
+            market=market,
+            base_params=params,
+            exchange_rate_vnd_per_usd=fx,
+            energy_price_kw=energy_price_kw,
+            vn=vn,
+        )
+        if buyer_sens_specs
+        else {}
+    )
+
+    developer_block: dict[str, Any] = {}
+    finance_cfg = deal_config.finance or {}
+    if ctx.run_developer and finance_cfg.get("developer_model") == "single_owner":
+        try:
+            spec = DeveloperFinanceSpec.from_dict(finance_cfg)
+        except (ValueError, TypeError) as exc:
+            raise OrchestratorInputError(str(exc)) from exc
+        if reopt_summary is not None:
+            pv_kw_for_dev = float(reopt_summary["sizes"]["pv_kw"])
+            bess_kwh_for_dev = float(reopt_summary["sizes"]["bess_kwh"])
+        else:
+            raw_mwp = plant_cfg.get("capacity_mwp")
+            if raw_mwp is None or float(raw_mwp) <= 0.0:
+                raise OrchestratorInputError(
+                    "finance['developer_model'] == 'single_owner' without REopt results "
+                    "requires a positive plant['capacity_mwp']."
+                )
+            pv_kw_for_dev = float(raw_mwp) * 1000.0
+            bess_kwh_for_dev = float(plant_cfg.get("bess_energy_mwh") or 0.0) * 1000.0
+        matched_delivery_kw = [min(gen, load) for gen, load in zip(generation_kw, loads_float)]
+        developer_block = run_developer_finance(
+            pv_kw_for_dev,
+            bess_kwh_for_dev,
+            matched_delivery_kw,
+            strike_vnd_kwh,
+            spec,
+            sensitivities=finance_cfg.get("developer_sensitivities"),
+        )
+
+    sweep: list[dict[str, Any]] = []
+    if not developer_block:
+        strike_points = [strike_vnd_kwh * (0.6 + 0.8 * i / 20.0) for i in range(21)]
+        sweep = run_strike_sweep_typed(inputs, strike_points)
 
     viable = [entry for entry in sweep if entry["buyer_savings_vs_evn_vnd"] > 0.0]
     recommended_strike = (
@@ -238,11 +613,13 @@ def build_generic_offsite_artifact(
     )
 
     # Build quality block with resource provenance (PHASE-03).
-    solar_source = str(generation["source"])
+    solar_source = generation_source
     distance_km = provenance.get("distance_km")
-    warnings = [
-        "Generic offsite result is directional: no bespoke orchestrator is registered for this case.",
-    ]
+    warnings: list[str] = []
+    if reopt_summary is None:
+        warnings.append(
+            "Generic offsite result is directional: no bespoke orchestrator is registered for this case."
+        )
     warnings.extend(generation_warnings)
     if distance_km is not None and distance_km >= 100.0:
         solar_source = "pvwatts_fallback_resource"
@@ -251,7 +628,7 @@ def build_generic_offsite_artifact(
         )
 
     quality: dict[str, Any] = {
-        "basis": "directional",
+        "basis": "reopt_and_pysam" if (reopt_summary is not None and developer_block) else "directional",
         "orchestrator": "generic_vn_dppa",
         "market_reference_price_type": market_type,
         "market_reference_proxy_fraction_of_evn": market.proxy_fraction_of_evn,
@@ -265,15 +642,31 @@ def build_generic_offsite_artifact(
         "warnings": warnings,
     }
 
-    return {
+    decision: dict[str, Any] = {
+        "buyer_savings_positive": savings > 0.0,
+        "recommended_strike_vnd_kwh": recommended_strike,
+    }
+    if buyer_summary["break_even_strike_vnd"] is not None:
+        decision["buyer_break_even_strike_vnd"] = buyer_summary["break_even_strike_vnd"]
+    if developer_block:
+        dev_needed = developer_block["developer_strike_needed_vnd"]["developer_and_lender"]
+        decision["developer_strike_needed_vnd"] = dev_needed
+        decision["viable_strike_overlap"] = (
+            buyer_summary["break_even_strike_vnd"] is not None
+            and float(buyer_summary["break_even_strike_vnd"]) >= float(dev_needed)
+        )
+
+    artifact: dict[str, Any] = {
         "case": deal_config.case,
         "model": _MODEL,
         "deal": {
             "case": deal_config.case,
             "regime_id": regime_id,
-            "settlement_mechanism": (deal_config.contract or {}).get("settlement_mechanism"),
+            "settlement_mechanism": contract_cfg.get("settlement_mechanism"),
             "contract_mode": mode,
             "strike_vnd_per_kwh": strike_vnd_kwh,
+            "evn_average_vnd_per_kwh": weighted_evn,
+            "exchange_rate_vnd_per_usd": fx,
         },
         "base_settlement": {
             "annual_summary": annual_summary,
@@ -281,13 +674,24 @@ def build_generic_offsite_artifact(
             "contract_params": asdict(settlement.contract_params),
             "market_source_label": settlement.market_source_label,
             "buyer_benchmark": benchmark,
+            "buyer": buyer_summary,
+            **({"buyer_sensitivities": buyer_sens} if buyer_sens else {}),
         },
-        "strike_sweep": {"sweep": sweep},
+        "strike_sweep": {"sweep": sweep, **({"developer_strike_needed_vnd": developer_block["developer_strike_needed_vnd"]} if developer_block else {})},
         "adder_sensitivity": {},
         "regime_stress": {},
-        "decision": {
-            "buyer_savings_positive": savings > 0.0,
-            "recommended_strike_vnd_kwh": recommended_strike,
-        },
+        "decision": decision,
         "quality": quality,
     }
+    if reopt_summary is not None:
+        case_summary: dict[str, Any] = {
+            **reopt_summary,
+            "buyer": buyer_summary,
+            "buyer_sensitivities": buyer_sens,
+            **developer_block,
+        }
+        artifact["case_summary"] = case_summary
+    elif developer_block:
+        artifact["developer_finance"] = developer_block
+
+    return artifact

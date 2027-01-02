@@ -15,7 +15,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from reopt_pysam_vn.integration.dppa_case_3 import load_saigon18_tou_series
+from reopt_pysam_vn.reopt.preprocess import build_tou_series_from_rates, load_vietnam_data
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CASE_DIR = REPO_ROOT / "scenarios" / "case_studies" / "saigon18"
@@ -49,12 +49,19 @@ def build_scenario(april: dict, extracted: dict, pv_factor: list[float]) -> dict
         "exchange_rate_vnd_per_usd": EXCHANGE_RATE,
         "replaces": APRIL_SCENARIO.name,
     }
+    assumptions = extracted["assumptions"]
+    tou_rates = build_tou_series_from_rates(
+        load_vietnam_data(),
+        peak_vnd_per_kwh=float(assumptions["tariff_peak_vnd_per_kwh"]),
+        standard_vnd_per_kwh=float(assumptions["tariff_standard_vnd_per_kwh"]),
+        offpeak_vnd_per_kwh=float(assumptions["tariff_offpeak_vnd_per_kwh"]),
+        regime_id="decision_14_2025_legacy",
+        year=int(extracted.get("data_year") or 2024),
+    )
     scenario["ElectricTariff"] = {
         "urdb_label": "",
         "blended_annual_energy_rate": 0,
-        "tou_energy_rates_per_kwh": [
-            round(rate / EXCHANGE_RATE, 8) for rate in load_saigon18_tou_series(extracted)
-        ],
+        "tou_energy_rates_per_kwh": [round(rate / EXCHANGE_RATE, 8) for rate in tou_rates],
     }
     pv = scenario["PV"]
     pv["om_cost_per_kw"] = PV_OM_USD_PER_KW + INSURANCE_FRACTION * pv["installed_cost_per_kw"]

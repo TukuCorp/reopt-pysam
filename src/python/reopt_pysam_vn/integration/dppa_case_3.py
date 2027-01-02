@@ -1,9 +1,15 @@
-"""Helpers for Saigon18 DPPA Case 3 definition, settlement, and analysis."""
+"""Legacy helpers for Saigon18 DPPA Case 3 definition, settlement, and analysis.
+
+Deprecated for live Case 3 runs: express Case 3 as inputs to
+``reopt_pysam_vn.analysis.run_offsite_dppa`` via
+``scenarios/case_studies/saigon18/dppa_case_3_deal_config.json``. This module
+remains only for the historical April 2026 Phase A-F scripts and tests.
+"""
 
 from __future__ import annotations
 
 from reopt_pysam_vn.common.assumptions import exchange_rate as _resolve_exchange_rate
-from reopt_pysam_vn.common.series import pad_to_8760
+from reopt_pysam_vn.common.series import pad_to_8760, reopt_delivered_energy_series
 from reopt_pysam_vn.integration.dppa_settlement_design import (
     DEFAULT_CONTRACT_STRUCTURE,
     DEFAULT_DPPA_ADDER_VND_PER_KWH,
@@ -18,7 +24,7 @@ from reopt_pysam_vn.integration.dppa_settlement_design import (
     settlement_output_views,
     settlement_schema,
 )
-from reopt_pysam_vn.reopt.preprocess import load_vietnam_data, resolve_vietnam_regime
+from reopt_pysam_vn.reopt.preprocess import build_tou_series_from_rates, load_vietnam_data
 
 BASE_PV_KWP = 3200.0
 BASE_BESS_KW = 1000.0
@@ -45,18 +51,14 @@ def _build_tou_from_tariff_assumptions(assumptions: dict) -> list[float]:
     standard = float(assumptions.get("tariff_standard_vnd_per_kwh", 1811.0))
     offpeak = float(assumptions.get("tariff_offpeak_vnd_per_kwh", 1146.0))
     # The study predates Decision 963, so it uses the older morning and evening peaks.
-    regime = resolve_vietnam_regime(load_vietnam_data(), "decision_14_2025_legacy")
-    schedule = regime["tariff"]["tou_schedule"]
-
-    def day_rates(block: dict) -> list[float]:
-        return [
-            peak if h in block["peak_hours"] else offpeak if h in block["offpeak_hours"] else standard
-            for h in range(24)
-        ]
-
-    # Peak hours apply Monday to Saturday; the 2024 series starts on a Monday.
-    week = day_rates(schedule["weekday"]) * 6 + day_rates(schedule["sunday_and_public_holidays"])
-    return (week * 53)[:8760]
+    return build_tou_series_from_rates(
+        load_vietnam_data(),
+        peak_vnd_per_kwh=peak,
+        standard_vnd_per_kwh=standard,
+        offpeak_vnd_per_kwh=offpeak,
+        regime_id="decision_14_2025_legacy",
+        year=2024,
+    )
 
 
 def build_dppa_case_3_phase_a_definition(extracted: dict) -> dict:
@@ -191,9 +193,7 @@ def load_saigon18_fmp_series(extracted: dict) -> list[float]:
 
 def delivered_energy_series(reopt: dict) -> list[float]:
     """Hourly energy that reaches the factory in a REopt solve: solar direct, plus the battery's output."""
-    pv = reopt.get("PV", {}).get("electric_to_load_series_kw") or [0.0]
-    battery = reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0]
-    return [a + b for a, b in zip(_pad_to_8760(pv), _pad_to_8760(battery))]
+    return reopt_delivered_energy_series(reopt)
 
 
 def load_saigon18_tou_series(extracted: dict) -> list[float]:

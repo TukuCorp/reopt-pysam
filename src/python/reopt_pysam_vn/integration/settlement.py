@@ -242,6 +242,7 @@ class SettlementInputs:
     market_type: MarketReferenceType
     exchange_rate_vnd_per_usd: float
     notes: tuple[str, ...] = ()
+    energy_price_vnd_per_kwh: HourlySeries | None = None
 
 
 def build_settlement_inputs(
@@ -253,6 +254,7 @@ def build_settlement_inputs(
     contract: ContractParams,
     exchange_rate_vnd_per_usd: float,
     notes: tuple[str, ...] = (),
+    energy_price_vnd_per_kwh: list[float] | None = None,
 ) -> SettlementInputs:
     """Validate raw series into one ``SettlementInputs`` at the seam."""
     return SettlementInputs(
@@ -264,6 +266,11 @@ def build_settlement_inputs(
         market_type=market.reference_type,
         exchange_rate_vnd_per_usd=float(exchange_rate_vnd_per_usd),
         notes=tuple(notes),
+        energy_price_vnd_per_kwh=(
+            HourlySeries(values=tuple(energy_price_vnd_per_kwh))
+            if energy_price_vnd_per_kwh is not None
+            else None
+        ),
     )
 
 
@@ -528,6 +535,7 @@ def run_strike_sweep(
     strike_range_vnd_kwh: list[float],
     *,
     market_source_label: str = "",
+    energy_price_vnd_kwh: list[float] | None = None,
 ) -> list[dict]:
     benchmark = compute_buyer_benchmark(loads_kw, tariff_rates_vnd_kwh)
     evn_cost = benchmark["evn_only_cost_vnd"]
@@ -536,8 +544,13 @@ def run_strike_sweep(
     for strike in strike_range_vnd_kwh:
         params = replace(base_params, strike_vnd_kwh=strike)
         settlement = compute_hourly_settlement(
-            loads_kw, generation_kw, tariff_rates_vnd_kwh, fmp_vnd_kwh,
-            params, market_source_label=market_source_label,
+            loads_kw,
+            generation_kw,
+            tariff_rates_vnd_kwh,
+            fmp_vnd_kwh,
+            params,
+            market_source_label=market_source_label,
+            energy_price_vnd_kwh=energy_price_vnd_kwh,
         )
         summary = settlement.annual_summary
         savings = evn_cost - summary["buyer_cost_vnd"]
@@ -564,6 +577,11 @@ def compute_hourly_settlement_typed(inputs: SettlementInputs) -> SettlementResul
         inputs.market_vnd_per_kwh.to_list(),
         inputs.contract,
         market_source_label=inputs.market_type,
+        energy_price_vnd_kwh=(
+            inputs.energy_price_vnd_per_kwh.to_list()
+            if inputs.energy_price_vnd_per_kwh is not None
+            else None
+        ),
     )
 
 
@@ -602,6 +620,11 @@ def run_strike_sweep_typed(
         inputs.contract,
         list(strike_range_vnd_per_kwh),
         market_source_label=inputs.market_type,
+        energy_price_vnd_kwh=(
+            inputs.energy_price_vnd_per_kwh.to_list()
+            if inputs.energy_price_vnd_per_kwh is not None
+            else None
+        ),
     )
 
 

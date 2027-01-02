@@ -154,10 +154,16 @@ def test_every_plant_stays_inside_the_april_limits(report_data, scenario):
 
 
 def test_the_strikes_needed_use_the_lender_test_and_the_whole_workbook(extracted, monkeypatch):
+    from reopt_pysam_vn.analysis import developer_finance
+
     analyze = _script("analyze_saigon18_case_3_corrected")
     asked = []
-    monkeypatch.setattr(analyze, "npv_with_safe_debt", lambda pv, bess, sun, strike, **changes: asked.append(changes) or len(asked))
-    monkeypatch.setattr(analyze, "find_strike", lambda margin: margin(1_800.0))
+    monkeypatch.setattr(
+        developer_finance,
+        "npv_with_safe_debt",
+        lambda pv, bess, sun, strike, spec, **changes: asked.append(changes) or len(asked),
+    )
+    monkeypatch.setattr(developer_finance, "find_strike", lambda margin, **_kw: margin(1_800.0))
     solar = [0.0 if hour % 24 < 6 or hour % 24 > 17 else 2_000.0 for hour in range(8760)]
     solved = {
         "PV": {

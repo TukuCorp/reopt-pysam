@@ -9,7 +9,20 @@
 **Earlier:** last mile and physical truth (2026-08-19), rotated to
 [`docs/worklog/2026-08-19-last-mile-archive.md`](docs/worklog/2026-08-19-last-mile-archive.md);
 architecture sprint (2026-09-02), rotated to
-[`docs/worklog/2026-09-02-architecture-sprint-archive.md`](docs/worklog/2026-09-02-architecture-sprint-archive.md).
+[`docs/worklog/2026-09-02-architecture-sprint-archive.md`](docs/worklog/2026-09-02-architecture-sprint-archive.md);
+slop audit and faster checks (2026-12-25), rotated to
+[`docs/worklog/2026-12-25-slop-audit-and-faster-checks-archive.md`](docs/worklog/2026-12-25-slop-audit-and-faster-checks-archive.md).
+
+## One path and no stand-in numbers (2027-01-02)
+
+Goal: Case 3 on the general deal path with unchanged results, number fallbacks well below 110 (aim <= 60), low/high estimates on analysis types, upload limit and run ownership in the web UI, and superseded notes on old July deck check notes.
+
+- [x] Task 1: Express Case 3 (Dec 26 corrected reference) as inputs to `run_offsite_dppa`, move orchestration without circular delegation, cap case modules and script imports
+- [ ] Task 2: Reduce `NUMBER_FALLBACK_CAP` in small batches (aim <= 60), naming missing fields and using `data/vietnam/` assumptions where defaults are policy/deal values
+- [ ] Task 3: Low and high case for an estimated input (`analysis/types.py`, `analysis/validation.py`) with mypy and CLI E2E test
+- [ ] Task 4: Web UI upload size limit (refused before reading whole) and owner-scoped `RunStorage`
+- [ ] Task 5: Mark tracked July deck check notes that used old values as superseded
+- [ ] Task 6: Bring Case 2 (and Case 1 if unblocked) onto the general deal path after Tasks 1-5
 
 ## Number fixes (2026-12-25, merged 2026-12-26)
 
@@ -38,24 +51,7 @@ Goal: fix every known bug that moves a number, each with its own commit and test
 - The repo's own deck check was wrong: opposite sign, solar shaped like the factory load, and charges for a 100 MW plant.
 - Not fixed: `calibrate_cases.py` reports a pre-tax IRR after debt and an NPV at a 10% real rate. The deck means an IRR before debt and a nominal rate, so do not compare them.
 
-## Slop audit (2026-12-25)
-
-Goal: less code, exactly the same results.
-
-**Plan**
-- [x] Read every Python source, script and test against a list of slop types; a second agent tried to refute each finding
-- [x] One copy of the report blocks, template loop, finance inputs, scenario builders and command lines
-- [x] Split the files over 1,000 lines; an invariant test now holds the cap
-- [x] Fix the bugs that move no number, failing test first
-- [x] Compare every script's output with the starting commit
-
-**Results**
-- Net 1,384 lines removed across `src`, `scripts` and `tests`; no number moved, and golden files, baselines and `data/` are untouched.
-- `dppa_case_2.py` is now four modules (`_definition`, `_decision`, `dppa_settlement_design.py`), `dppa_samsung_ttc.py` two (`_inputs`), and the CEBA runners moved to `ceba_deck/ceba_runners.py`. Old import paths still work.
-- Case 2 pages now show their math, limits and errors sections; request errors no longer contain the API key; a crashed analysis marks its web run "error".
-- Portable suite: 815 passed, 21 deselected, 2 xfailed; coverage 88% on Windows.
-
-**Known bugs, not fixed because the fix moves a number** (owner to decide)
+## Known bugs, not fixed because the fix moves a number (owner to decide)
 - `bess_dispatch_analysis.py` (`load_regime_tou_periods`), `run_tou_comparison.py`: the legacy tariff regime is ignored
 - `sensitivity_sweep.py` (`compute_equity_irr`): equity is netted against year 1; strike never enters the IRR
 - `two_part_tariff_sensitivity.py` (`pilot_case`): the pilot capacity rate falls outside the sweep
@@ -70,23 +66,6 @@ Goal: less code, exactly the same results.
 - `run_factory_a_pysam.py`, `calibrate_cases.py`, `ceba_runners.py` C02 and C06, `july_runners.py` buyer-vs-BAU checks: simplified or hardcoded results
 - `sweep_56.py`: runs 44 scenarios, not 56; `generate_bess_economics_report.py`: the CAPEX bar of the tornado chart is inverted
 - `extract_excel_inputs.py`: a blank PV size falls back to a value 1000x too large; `ingestion/synthesize.py`: still calls the expired API domain
-
-## Faster checks (2026-12-25)
-
-Goal: shorter waits for agents and CI, and no more red weekly runs.
-
-**Plan**
-- [x] Find why the weekly CI run kept failing, and stop it recurring
-- [x] Measure the suite, then speed up what costs most
-- [x] Try a pip cache in CI: dropped, most of the install time is unpacking
-- [x] Time three runs before and after
-
-**Results**
-- CI was red on every push and weekly run from 2026-09-14 to 2026-12-21 because a review date in `docs/regulatory-watch.md` had passed. The 23 Dec commit moved the dates, so it would have gone red again on 2027-01-19. The dates now have their own CI job: pushes warn, only the weekly run fails.
-- The full local gate (ruff, mypy, suite in three parts) went from 130, 107 and 98 s to 64, 64 and 58 s, mostly from a cheaper coverage tracer that records the same lines. CI's 3.10 leg cannot use it.
-- Portable suite: 821 passed, 21 deselected, 2 xfailed.
-
-**For the owner:** `export_rules` and `regimes` are due for review by 2027-01-18. Done 2026-12-26, next section.
 
 ## Policy check and faster finance runs (2026-12-26)
 

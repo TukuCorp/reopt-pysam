@@ -43,6 +43,13 @@ def sum_series_to_length(length: int, *series_list: list[float]) -> list[float]:
     return [sum(values) for values in zip(*padded)]
 
 
+def reopt_delivered_energy_series(results: dict[str, Any]) -> list[float]:
+    """Hourly energy reaching the load in a REopt solve: PV direct plus battery discharge."""
+    pv = results.get("PV", {}).get("electric_to_load_series_kw") or [0.0]
+    battery = results.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [0.0]
+    return [a + b for a, b in zip(pad_to_8760(pv), pad_to_8760(battery))]
+
+
 def annual_energy_kwh(tech_results: dict[str, Any]) -> float:
     """Annual production from a REopt tech block, whichever key it carries."""
     return float(

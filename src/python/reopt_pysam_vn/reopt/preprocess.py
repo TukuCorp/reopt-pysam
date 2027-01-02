@@ -374,6 +374,26 @@ def apply_vietnam_financials(
 # ---------------------------------------------------------------------------
 
 
+def build_tou_series_from_rates(
+    vn: VNData,
+    *,
+    peak_vnd_per_kwh: float,
+    standard_vnd_per_kwh: float,
+    offpeak_vnd_per_kwh: float,
+    regime_id: str = DEFAULT_REGIME_ID,
+    year: int = 2024,
+) -> list[float]:
+    """Build an 8760-hour EVN TOU rate series from explicit peak/standard/offpeak rates."""
+    schedule = resolve_vietnam_regime(vn, regime_id)["tariff"]["tou_schedule"]
+    peak = float(peak_vnd_per_kwh)
+    standard = float(standard_vnd_per_kwh)
+    offpeak = float(offpeak_vnd_per_kwh)
+    weekday_rates = _build_hourly_rates(schedule["weekday"], peak, standard, offpeak)
+    sunday_key = "sunday" if "sunday" in schedule else "sunday_and_public_holidays"
+    sunday_rates = _build_hourly_rates(schedule[sunday_key], peak, standard, offpeak)
+    return _build_8760_rates(weekday_rates, sunday_rates, year)
+
+
 def build_evn_tou_series_vnd_per_kwh(
     vn: VNData,
     *,
