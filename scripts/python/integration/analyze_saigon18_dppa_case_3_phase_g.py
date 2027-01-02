@@ -62,15 +62,14 @@ def main():
     # The phase C/D artifacts are flat, one file per tariff branch.
     tou_sett = settlement
 
-    buyer_cost = tou_sett.get("total_buyer_payment_vnd", 0)
-    evn_cost = benchmark.get(
-        "evn_total_cost_vnd", tou_sett.get("evn_total_cost_vnd", 0)
-    )
+    buyer_cost = tou_sett["total_buyer_payment_vnd"]
+    evn_cost = benchmark["evn_total_cost_vnd"]
     buyer_savings = evn_cost - buyer_cost
 
     developer_npv = screening.get("decision", {}).get("npv_usd")
     developer_dscr = screening.get("decision", {}).get("min_dscr")
     developer_decision = screening.get("decision", {}).get("class", "unknown")
+    kv22_npv = kv22_screening.get("decision", {}).get("npv_usd")
     kv22_dscr = kv22_screening.get("decision", {}).get("min_dscr")
     kv22_decision = kv22_screening.get("decision", {}).get("class", "unknown")
 
@@ -83,8 +82,8 @@ def main():
     )
 
     kv22_developer_pass = (
-        kv22_screening.get("decision", {}).get("npv_usd") is not None
-        and kv22_screening.get("decision", {}).get("npv_usd", 0) > 0
+        kv22_npv is not None
+        and kv22_npv > 0
         and kv22_dscr is not None
         and kv22_dscr >= 1.0
     )
@@ -150,9 +149,7 @@ def main():
             "evn_counterfactual_vnd": evn_cost,
             "buyer_savings_vnd": buyer_savings,
             "blended_cost_vnd_per_kwh": tou_sett.get("blended_cost_vnd_per_kwh", 0),
-            "evn_blended_vnd_per_kwh": benchmark.get(
-                "evn_blended_cost_vnd_per_kwh", 0
-            ),
+            "evn_blended_vnd_per_kwh": benchmark["evn_blended_cost_vnd_per_kwh"],
             "matched_quantity_kwh": tou_sett.get("matched_quantity_kwh", 0),
             "shortfall_quantity_kwh": tou_sett.get("shortfall_quantity_kwh", 0),
             "excess_quantity_kwh": tou_sett.get("excess_quantity_kwh", 0),
@@ -183,8 +180,8 @@ def main():
             "npv_usd": kv22_screening.get("decision", {}).get("npv_usd"),
         },
         "contract_risk": {
-            "matched_kwh": risk.get("matched_quantity_kwh", 0),
-            "shortfall_kwh": risk.get("shortfall_quantity_kwh", 0),
+            "matched_kwh": risk["matched_quantity_kwh"],
+            "shortfall_kwh": risk["shortfall_quantity_kwh"],
             "excess_kwh": risk.get("excess_quantity_kwh", 0),
             "cfd_per_kwh_vnd": risk.get("cfd_per_kwh_vnd", 0),
             "strike_above_market": risk.get("strike_above_market", True),

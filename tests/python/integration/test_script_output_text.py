@@ -43,8 +43,45 @@ def test_north_thuan_phase_page_has_no_raw_token(load_script, tmp_path):
 @pytest.mark.parametrize("respected", [True, False])
 def test_phase_cde_only_reports_a_failed_storage_floor_when_it_failed(load_script, monkeypatch, respected):
     script = load_script("integration/generate_saigon18_dppa_case_3_phase_cde_report.py")
-    physical = {"storage_floor_respected": respected, "bess_power_kw": 1500 if respected else 0}
-    monkeypatch.setattr(script, "_load", lambda name: physical if name == "tou_physical" else {})
+    fixtures = {
+        "phase-cd-combined": {"strike_vnd_per_kwh": 1817.75, "weighted_evn_vnd_per_kwh": 1913.42},
+        "tou_physical": {
+            "pv_size_kw": 4800.0,
+            "bess_power_kw": 1500.0 if respected else 0.0,
+            "bess_energy_kwh": 3300.0 if respected else 0.0,
+            "storage_floor_respected": respected,
+        },
+        "tou_settlement": {
+            "annual_load_kwh": 184_000_000.0,
+            "matched_quantity_kwh": 5_000_000.0,
+            "shortfall_quantity_kwh": 179_000_000.0,
+            "blended_cost_vnd_per_kwh": 1917.0,
+            "total_buyer_payment_vnd": 352_728_000_000.0,
+            "buyer_savings_vs_evn_vnd": -670_000_000.0,
+            "evn_matched_payment_vnd": 6_000_000_000.0,
+            "dppa_charge_vnd": 2_616_700_000.0,
+            "shortfall_payment_vnd": 342_500_000_000.0,
+            "cfd_payment_vnd": 1_611_300_000.0,
+            "market_reference_price_vnd_per_kwh": 1200.0,
+            "contract_reference_price_vnd_per_kwh": 1150.0,
+        },
+        "tou_benchmark": {"evn_total_cost_vnd": 352_058_000_000.0},
+        "phase-e-controller-gap": {
+            "controller": {
+                "dispatch_results": {"bess_kw": 1000.0, "matched_kwh": 1430.0, "shortfall_kwh": 183_998_570.0},
+                "settlement": {"blended_cost_vnd_per_kwh": 1914.0},
+            },
+            "optimizer": {"results": None, "settlement": None},
+            "gap": {
+                "bess_kw_delta": 0.0,
+                "matched_kwh_delta": 0.0,
+                "shortfall_kwh_delta": 0.0,
+                "blended_cost_delta_vnd_per_kwh": 0.0,
+            },
+            "interpretation": "",
+        },
+    }
+    monkeypatch.setattr(script, "_load", lambda name: fixtures[name])
 
     assert ("Storage floor FAILED" in script.build_phase_cde_html()) is not respected
 

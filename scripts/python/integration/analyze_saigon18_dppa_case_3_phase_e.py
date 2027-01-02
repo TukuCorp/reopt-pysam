@@ -191,10 +191,10 @@ def main() -> None:
     optimizer_results = None
     if args.reopt and args.reopt.exists():
         reopt = _load_json(args.reopt)
-        pv_size = reopt.get("PV", {}).get("size_kw", 0.0)
-        es_size = reopt.get("ElectricStorage", {}).get("size_kw", 0.0)
-        es_kwh = reopt.get("ElectricStorage", {}).get("size_kwh", 0.0)
-        pv_gen = reopt.get("PV", {}).get("year_one_energy_produced_kwh", 0.0)
+        pv_size = reopt["PV"]["size_kw"]
+        es_size = reopt["ElectricStorage"]["size_kw"]
+        es_kwh = reopt["ElectricStorage"]["size_kwh"]
+        pv_gen = reopt["PV"]["year_one_energy_produced_kwh"]
         # REopt reports the battery's energy only as an hourly series.
         es_discharged = sum(reopt.get("ElectricStorage", {}).get("storage_to_load_series_kw") or [])
         annual_load = sum(load)

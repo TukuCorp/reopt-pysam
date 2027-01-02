@@ -130,7 +130,7 @@ def test_scripts_import_only_names_the_package_has():
     assert not missing
 
 
-NUMBER_FALLBACK_CAP = 101  # Lowered from 110 in Batch 2a (live integration modules). Lower only; never raise.
+NUMBER_FALLBACK_CAP = 54  # Lowered from 101 in Batch 2b (Case 3 scripts). Lower only; never raise.
 
 
 def _trees(*folders: str) -> dict[str, ast.Module]:

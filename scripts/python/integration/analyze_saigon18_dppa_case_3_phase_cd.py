@@ -51,10 +51,10 @@ def compute_storage_metrics(reopt: dict, tariff_branch: str) -> dict:
     pv = reopt.get("PV", {})
     fin = reopt.get("Financial", {})
 
-    pv_kw = pv.get("size_kw", 0.0)
+    pv_kw = pv["size_kw"]
     bess_kw = es.get("size_kw", 0.0)
     bess_kwh = es.get("size_kwh", 0.0)
-    pv_energy = pv.get("year_one_energy_produced_kwh", 0.0)
+    pv_energy = pv["year_one_energy_produced_kwh"]
     # REopt reports the battery's energy only as hourly series.
     bess_discharging = sum(es.get("storage_to_load_series_kw") or [])
     bess_charging = sum(pv.get("electric_to_storage_series_kw") or []) + sum(
@@ -141,7 +141,7 @@ def compute_buyer_settlement(
         "blended_cost_vnd_per_kwh": round(year["buyer_blended_rate_vnd_kwh"], 6),
         "buyer_savings_vs_evn_vnd": round(evn_total - year["buyer_cost_vnd"], 2),
         "evn_total_cost_vnd": round(evn_total, 2),
-        "pv_size_kw": round(reopt.get("PV", {}).get("size_kw", 0.0), 2),
+        "pv_size_kw": round(reopt["PV"]["size_kw"], 2),
         "bess_power_kw": round(reopt.get("ElectricStorage", {}).get("size_kw", 0.0), 2),
     }
 

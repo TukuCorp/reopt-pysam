@@ -13,28 +13,16 @@ PROJECT = "Saigon18 DPPA Case 3"
 REPO = "reopt-pysam-vn"
 PHASE_NAME = "dppa-case-3-phase-f"
 
-screening = json.loads(
-    (
-        REPO_ROOT
-        / "artifacts/reports/saigon18/2026-04-21_saigon18_dppa-case-3_developer-screening.json"
-    ).read_text(encoding="utf-8")
-)
+def build_phase_f_sections(screening: dict) -> dict[str, str]:
+    """Assemble the Phase F HTML report sections from a screening artifact."""
+    pysam = screening["pysam"]
+    outputs = pysam["outputs"]
+    inputs = screening["inputs"]
+    decision = screening["decision"]
 
-pysam = screening["pysam"]
-outputs = pysam.get("outputs", {})
-inputs = screening["inputs"]
-decision = screening["decision"]
+    annual_cfs = pysam.get("annual_cashflows", [])
 
-annual_cfs = pysam.get("annual_cashflows", [])
-
-decline_reason_lines = [
-    f"Min DSCR = {decision.get('min_dscr', 0):.3f} — deeply negative throughout debt tenor (years 1-10), indicating annual revenue is structurally insufficient to cover debt service even before O&M.",
-    f"After-tax NPV = {outputs.get('project_return_aftertax_npv_usd', 0):,.0f} USD — project destroys value at the 5%-below-EVN strike.",
-    f"Year-1 revenue = {annual_cfs[0]['total_revenue_usd']:,.0f} USD vs debt service = {annual_cfs[0]['debt_service_usd']:,.0f} USD — revenue covers only {annual_cfs[0]['total_revenue_usd'] / annual_cfs[0]['debt_service_usd'] * 100:.0f}% of debt service.",
-    "Negative DSCR confirms the bounded-opt case fails the developer solvency test at the buyer-constrained strike.",
-]
-
-input_output_content = f"""
+    input_output_content = f"""
 <div class="column-card">
   <h3 class="column-label">Inputs</h3>
   <ul>
@@ -50,14 +38,88 @@ input_output_content = f"""
   <h3 class="column-label">Output</h3>
   <ul>
     <li>Decision: <strong style="color:#ff4d4d">REJECT_CURRENT_CASE</strong></li>
-    <li>After-tax NPV: {outputs.get("project_return_aftertax_npv_usd", "N/A"):,.0f} USD</li>
-    <li>Min DSCR: {decision.get("min_dscr", 0):.3f} (negative throughout debt period)</li>
+    <li>After-tax NPV: {outputs["project_return_aftertax_npv_usd"]:,.0f} USD</li>
+    <li>Min DSCR: {decision["min_dscr"]:.3f} (negative throughout debt period)</li>
     <li>IRR: {outputs.get("project_return_aftertax_irr_fraction", "N/A")} (not achievable)</li>
-    <li>Debt sized: {outputs.get("size_of_debt_usd", 0):,.0f} USD (108% of installed cost — PySAM sized to max leverage at target IRR, still fails)</li>
+    <li>Debt sized: {outputs["size_of_debt_usd"]:,.0f} USD (108% of installed cost — PySAM sized to max leverage at target IRR, still fails)</li>
     <li>Year-1 revenue: {annual_cfs[0]["total_revenue_usd"]:,.0f} USD vs debt service {annual_cfs[0]["debt_service_usd"]:,.0f} USD</li>
   </ul>
 </div>
 """
+
+    charts_section = (
+        """
+<div class="chart-frame" style="height:320px">
+  <canvas id="revenueVsDebtChart"></canvas>
+</div>
+<div class="chart-frame" style="height:320px; margin-top:16px">
+  <canvas id="dscrChart"></canvas>
+</div>
+<script>
+(function() {
+  const cfs = """
+        + json.dumps(annual_cfs, ensure_ascii=False)
+        + """;
+  const labels = cfs.map(r => 'Yr ' + r.year);
+  const revenues = cfs.map(r => r.total_revenue_usd / 1000);
+  const debtSvc = cfs.map(r => r.debt_service_usd / 1000);
+  const dscrs = cfs.map(r => r.dscr);
+
+  Chart.defaults.devicePixelRatio = 1;
+  Chart.defaults.animation = false;
+  Chart.defaults.resizeDelay = 150;
+  Chart.defaults.normalized = true;
+  Chart.defaults.maintainAspectRatio = false;
+
+  const rvChart = new Chart(document.getElementById('revenueVsDebtChart'), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Revenue (kUSD)', data: revenues, backgroundColor: 'rgba(0,245,255,0.7)', borderColor: '#00f5ff', borderWidth: 1 },
+        { label: 'Debt Service (kUSD)', data: debtSvc, backgroundColor: 'rgba(255,77,77,0.7)', borderColor: '#ff4d4d', borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: 'Revenue vs Debt Service (kUSD/yr)', color: '#e9f6ff' }, legend: { labels: { color: '#e9f6ff' } } },
+      scales: { x: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } } }
+    }
+  });
+
+  const dscrChart = new Chart(document.getElementById('dscrChart'), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{ label: 'DSCR', data: dscrs, borderColor: '#ff4d4d', backgroundColor: 'rgba(255,77,77,0.15)', borderWidth: 2, fill: true, tension: 0.3 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { title: { display: true, text: 'Debt Service Coverage Ratio (DSCR)', color: '#e9f6ff' }, legend: { labels: { color: '#e9f6ff' } }, annotation: { annotations: { hline: { type: 'line', yMin: 1, yMax: 1, borderColor: '#39ff14', borderWidth: 1, borderDash: [4,4] } } } },
+      scales: { x: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } } }
+    }
+  });
+})();
+</script>
+"""
+    )
+
+    return {
+        "PHASE_NAME": PHASE_NAME,
+        "DATE": REPORT_DATE,
+        "PROJECT": PROJECT,
+        "REPO": REPO,
+        "INPUT_OUTPUT_CONTENT": input_output_content,
+        "MERMAID_DIAGRAM": mermaid_diagram,
+        "MATH_ALGORITHM_SECTION": math_section,
+        "TOOLS_METHODS": tools_section,
+        "CHARTS_SECTION": charts_section,
+        "LIMITATIONS_ALTERNATIVES": limitations_alternatives,
+        "ERRORS_WARNINGS_FLAGS": errors_section,
+        "OPEN_QUESTIONS": open_questions,
+    }
 
 mermaid_diagram = """
 flowchart TD
@@ -106,65 +168,6 @@ decline_note = (
     "the developer can finance them at that price."
 )
 
-charts_section = (
-    """
-<div class="chart-frame" style="height:320px">
-  <canvas id="revenueVsDebtChart"></canvas>
-</div>
-<div class="chart-frame" style="height:320px; margin-top:16px">
-  <canvas id="dscrChart"></canvas>
-</div>
-<script>
-(function() {
-  const cfs = """
-    + json.dumps(annual_cfs, ensure_ascii=False)
-    + """;
-  const labels = cfs.map(r => 'Yr ' + r.year);
-  const revenues = cfs.map(r => r.total_revenue_usd / 1000);
-  const debtSvc = cfs.map(r => r.debt_service_usd / 1000);
-  const dscrs = cfs.map(r => r.dscr);
-
-  Chart.defaults.devicePixelRatio = 1;
-  Chart.defaults.animation = false;
-  Chart.defaults.resizeDelay = 150;
-  Chart.defaults.normalized = true;
-  Chart.defaults.maintainAspectRatio = false;
-
-  const rvChart = new Chart(document.getElementById('revenueVsDebtChart'), {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [
-        { label: 'Revenue (kUSD)', data: revenues, backgroundColor: 'rgba(0,245,255,0.7)', borderColor: '#00f5ff', borderWidth: 1 },
-        { label: 'Debt Service (kUSD)', data: debtSvc, backgroundColor: 'rgba(255,77,77,0.7)', borderColor: '#ff4d4d', borderWidth: 1 }
-      ]
-    },
-    options: {
-      responsive: true,
-      plugins: { title: { display: true, text: 'Revenue vs Debt Service (kUSD/yr)', color: '#e9f6ff' }, legend: { labels: { color: '#e9f6ff' } } },
-      scales: { x: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                y: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } } }
-    }
-  });
-
-  const dscrChart = new Chart(document.getElementById('dscrChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{ label: 'DSCR', data: dscrs, borderColor: '#ff4d4d', backgroundColor: 'rgba(255,77,77,0.15)', borderWidth: 2, fill: true, tension: 0.3 }]
-    },
-    options: {
-      responsive: true,
-      plugins: { title: { display: true, text: 'Debt Service Coverage Ratio (DSCR)', color: '#e9f6ff' }, legend: { labels: { color: '#e9f6ff' } }, annotation: { annotations: { hline: { type: 'line', yMin: 1, yMax: 1, borderColor: '#39ff14', borderWidth: 1, borderDash: [4,4] } } } },
-      scales: { x: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                y: { ticks: { color: '#8ea3ad' }, grid: { color: 'rgba(255,255,255,0.05)' } } }
-    }
-  });
-})();
-</script>
-"""
-)
-
 limitations_alternatives = """
 <p style="margin-top:0"><strong>Why this happened:</strong> At the buyer-optimized strike (5% below EVN), the developer's total PPA rate of 2,334 VND/kWh yields ~479K USD/yr in revenue. The project's 70% debt financing (sized at $5.3M by PySAM's IRR-targeting algorithm) requires ~$810K/yr in debt service — a 41% shortfall before O&M. The negative DSCR (-0.175) confirms structural insolvency.</p>
 <p><strong>Second-best path:</strong> Raise the strike above the 5% discount threshold. The developer's rate needs to reach approximately <strong>3,900+ VND/kWh</strong> (≈ $0.153/kWh) at current capital costs to achieve a 1.0 DSCR at 70% leverage. This would increase buyer cost but unlock developer financing. Alternatively, increase project size to spread fixed costs over more generation.</p>
@@ -189,21 +192,18 @@ open_questions = """
 </ul>
 """
 
-sections = {
-    "PHASE_NAME": PHASE_NAME,
-    "DATE": REPORT_DATE,
-    "PROJECT": PROJECT,
-    "REPO": REPO,
-    "INPUT_OUTPUT_CONTENT": input_output_content,
-    "MERMAID_DIAGRAM": mermaid_diagram,
-    "MATH_ALGORITHM_SECTION": math_section,
-    "TOOLS_METHODS": tools_section,
-    "CHARTS_SECTION": charts_section,
-    "LIMITATIONS_ALTERNATIVES": limitations_alternatives,
-    "ERRORS_WARNINGS_FLAGS": errors_section,
-    "OPEN_QUESTIONS": open_questions,
-}
+def main() -> None:
+    screening = json.loads(
+        (
+            REPO_ROOT
+            / "artifacts/reports/saigon18/2026-04-21_saigon18_dppa-case-3_developer-screening.json"
+        ).read_text(encoding="utf-8")
+    )
+    sections = build_phase_f_sections(screening)
+    out_path = REPO_ROOT / "reports" / f"{REPORT_DATE}-{PHASE_NAME}.html"
+    write_report(out_path, sections)
+    print(f"Written: {out_path}")
 
-out_path = REPO_ROOT / "reports" / f"{REPORT_DATE}-{PHASE_NAME}.html"
-write_report(out_path, sections)
-print(f"Written: {out_path}")
+
+if __name__ == "__main__":
+    main()

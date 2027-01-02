@@ -6,6 +6,9 @@ import argparse
 import json
 from pathlib import Path
 
+from reopt_pysam_vn.common.assumptions import dppa_adder_vnd_per_kwh, kpp_loss_pct
+from reopt_pysam_vn.reopt.preprocess import load_vietnam_data
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 REPORT_DATE = "2026-04-21"
 
@@ -24,9 +27,7 @@ def _write_html(path: Path, content: str) -> None:
 
 def _load(name: str) -> dict:
     p = DEFAULT_ARTIFACT_DIR / f"{REPORT_DATE}_saigon18_dppa-case-3_{name}.json"
-    if p.exists():
-        return _load_json(p)
-    return {}
+    return _load_json(p)
 
 
 def _vn(v: float) -> str:
@@ -37,8 +38,9 @@ def _vnd(v: float) -> str:
     return f"{v:,.2f}"
 
 
-DEFAULT_DPPA_ADDER = 523.34
-DEFAULT_KPP = 1.027263
+_VN_DATA = load_vietnam_data()
+DEFAULT_DPPA_ADDER = dppa_adder_vnd_per_kwh(_VN_DATA)
+DEFAULT_KPP = 1.0 + kpp_loss_pct(_VN_DATA) / 100.0
 DEFAULT_STRIKE_DISCOUNT = 0.05
 
 
@@ -49,31 +51,34 @@ def build_phase_cde_html() -> str:
     benchmark = _load("tou_benchmark")
     controller_gap = _load("phase-e-controller-gap")
 
-    strike_vnd = combined.get("strike_vnd_per_kwh", 1809.613356)
-    weighted_evn = combined.get("weighted_evn_vnd_per_kwh", 1904.856164)
+    strike_vnd = combined["strike_vnd_per_kwh"]
+    weighted_evn = combined["weighted_evn_vnd_per_kwh"]
 
-    pv_kw = physical.get("pv_size_kw", 0)
-    bess_kw = physical.get("bess_power_kw", 0)
-    bess_kwh = physical.get("bess_energy_kwh", 0)
+    pv_kw = physical["pv_size_kw"]
+    bess_kw = physical["bess_power_kw"]
+    bess_kwh = physical["bess_energy_kwh"]
     storage_ok = physical.get("storage_floor_respected", False)
     floor_failure = "" if storage_ok else (
         '<div class="alert alert-fail" style="margin-top:10px;"><strong>Storage floor FAILED</strong> — BESS=0kW confirms the exact anti-regression failure Case 3 is designed to prevent with mandatory min_kw/min_kwh floor.</div>'
     )
 
-    matched = settlement.get("matched_quantity_kwh", 0)
-    shortfall = settlement.get("shortfall_quantity_kwh", 0)
-    blended = settlement.get("blended_cost_vnd_per_kwh", 0)
-    total_payment = settlement.get("total_buyer_payment_vnd", 0)
-    savings = settlement.get("buyer_savings_vs_evn_vnd", 0)
-    evn_total = benchmark.get("evn_total_cost_vnd", 0)
+    matched = settlement["matched_quantity_kwh"]
+    shortfall = settlement["shortfall_quantity_kwh"]
+    blended = settlement["blended_cost_vnd_per_kwh"]
+    total_payment = settlement["total_buyer_payment_vnd"]
+    savings = settlement["buyer_savings_vs_evn_vnd"]
+    evn_total = benchmark["evn_total_cost_vnd"]
 
-    controller = controller_gap.get("controller", {})
-    ctrl_results = controller.get("dispatch_results", {})
-    ctrl_settle = controller.get("settlement", {})
-    gap = controller_gap.get("gap", {})
+    controller = controller_gap["controller"]
+    ctrl_results = controller["dispatch_results"]
+    ctrl_settle = controller["settlement"]
+    gap = controller_gap["gap"]
     interp = controller_gap.get("interpretation", "")
     optimizer_results = controller_gap.get("optimizer", {}).get("results")
     optimizer_settle = controller_gap.get("optimizer", {}).get("settlement")
+    opt_bess_str = _vn(optimizer_results["bess_kw"]) if optimizer_results else "—"
+    opt_matched_str = _vn(optimizer_results["matched_kwh"]) if optimizer_results else "—"
+    opt_shortfall_str = _vn(optimizer_results["shortfall_kwh"]) if optimizer_results else "—"
 
     storage_alert_class = "alert-pass" if storage_ok else "alert-fail"
     storage_alert_msg = (
@@ -147,7 +152,7 @@ def build_phase_cde_html() -> str:
       <div style="color:var(--accent);font-size:0.83rem;font-weight:700;text-transform:uppercase;letter-spacing:0.16em;margin-bottom:12px;">Inputs</div>
       <table>
         <tr><th>Source</th><td>saigon18 extracted 8760 load + market</td></tr>
-        <tr><th>Load annual</th><td>{_vn(settlement.get("annual_load_kwh", 0))} kWh</td></tr>
+        <tr><th>Load annual</th><td>{_vn(settlement["annual_load_kwh"])} kWh</td></tr>
         <tr><th>Strike anchor</th><td>{strike_vnd:.2f} VND/kWh ({DEFAULT_STRIKE_DISCOUNT * 100:.0f}% below EVN)</td></tr>
         <tr><th>Weighted EVN</th><td>{weighted_evn:.2f} VND/kWh</td></tr>
         <tr><th>DPPA adder</th><td>{DEFAULT_DPPA_ADDER} VND/kWh</td></tr>
@@ -213,14 +218,14 @@ def build_phase_cde_html() -> str:
   <div class="technical-frame" style="margin-top:16px;">
     <table>
       <tr><th>Component</th><th>Value (VND)</th></tr>
-      <tr><td>EVN matched payment</td><td>{_vnd(settlement.get("evn_matched_payment_vnd", 0))}</td></tr>
-      <tr><td>DPPA charge</td><td>{_vnd(settlement.get("dppa_charge_vnd", 0))}</td></tr>
-      <tr><td>Shortfall payment</td><td>{_vnd(settlement.get("shortfall_payment_vnd", 0))}</td></tr>
-      <tr><td>CfD payment</td><td>{_vnd(settlement.get("cfd_payment_vnd", 0))}</td></tr>
+      <tr><td>EVN matched payment</td><td>{_vnd(settlement["evn_matched_payment_vnd"])}</td></tr>
+      <tr><td>DPPA charge</td><td>{_vnd(settlement["dppa_charge_vnd"])}</td></tr>
+      <tr><td>Shortfall payment</td><td>{_vnd(settlement["shortfall_payment_vnd"])}</td></tr>
+      <tr><td>CfD payment</td><td>{_vnd(settlement["cfd_payment_vnd"])}</td></tr>
       <tr><td>Total buyer payment</td><td>{_vnd(total_payment)}</td></tr>
       <tr><td>EVN total cost</td><td>{_vnd(evn_total)}</td></tr>
-      <tr><td>Market price for energy (CFMP)</td><td>{settlement.get("market_reference_price_vnd_per_kwh", 0):.6f} VND/kWh</td></tr>
-      <tr><td>Market price for the contract (FMP)</td><td>{settlement.get("contract_reference_price_vnd_per_kwh", 0):.6f} VND/kWh</td></tr>
+      <tr><td>Market price for energy (CFMP)</td><td>{settlement["market_reference_price_vnd_per_kwh"]:.6f} VND/kWh</td></tr>
+      <tr><td>Market price for the contract (FMP)</td><td>{settlement["contract_reference_price_vnd_per_kwh"]:.6f} VND/kWh</td></tr>
       <tr><td>Strike price</td><td>{strike_vnd:.6f} VND/kWh</td></tr>
     </table>
   </div>
@@ -233,21 +238,21 @@ def build_phase_cde_html() -> str:
     <table>
       <tr><th>Metric</th><th>Controller</th><th>Optimizer</th><th>Gap</th></tr>
       <tr><td>BESS (kW)</td>
-        <td>{_vn(ctrl_results.get("bess_kw", 0))}</td>
-        <td>{_vn(optimizer_results.get("bess_kw", 0) if optimizer_results else 0)}</td>
-        <td>{_vn(gap.get("bess_kw_delta", 0))}</td></tr>
+        <td>{_vn(ctrl_results["bess_kw"])}</td>
+        <td>{opt_bess_str}</td>
+        <td>{_vn(gap["bess_kw_delta"])}</td></tr>
       <tr><td>Matched (kWh)</td>
-        <td>{_vn(ctrl_results.get("matched_kwh", 0))}</td>
-        <td>{_vn(optimizer_results.get("matched_kwh", 0) if optimizer_results else 0)}</td>
-        <td>{_vn(gap.get("matched_kwh_delta", 0))}</td></tr>
+        <td>{_vn(ctrl_results["matched_kwh"])}</td>
+        <td>{opt_matched_str}</td>
+        <td>{_vn(gap["matched_kwh_delta"])}</td></tr>
       <tr><td>Shortfall (kWh)</td>
-        <td>{_vn(ctrl_results.get("shortfall_kwh", 0))}</td>
-        <td>{_vn(optimizer_results.get("shortfall_kwh", 0) if optimizer_results else 0)}</td>
-        <td>{_vn(gap.get("shortfall_kwh_delta", 0))}</td></tr>
+        <td>{_vn(ctrl_results["shortfall_kwh"])}</td>
+        <td>{opt_shortfall_str}</td>
+        <td>{_vn(gap["shortfall_kwh_delta"])}</td></tr>
       <tr><td>Blended cost (VND/kWh)</td>
-        <td>{ctrl_settle.get("blended_cost_vnd_per_kwh", 0):.4f}</td>
+        <td>{ctrl_settle["blended_cost_vnd_per_kwh"]:.4f}</td>
         <td>{optimizer_settle.get("blended_cost_vnd_per_kwh", "—") if optimizer_settle else "—"}</td>
-        <td>{gap.get("blended_cost_delta_vnd_per_kwh", 0):.4f}</td></tr>
+        <td>{gap["blended_cost_delta_vnd_per_kwh"]:.4f}</td></tr>
     </table>
   </div>
   <div class="alert alert-warn" style="margin-top:14px;">{interp}</div>
