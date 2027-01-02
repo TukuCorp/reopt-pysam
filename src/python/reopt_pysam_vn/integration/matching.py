@@ -205,7 +205,12 @@ def _physical_fit_estimate(project: ProjectRecord, factory: FactoryProfile) -> f
     peak_mw = max(factory.peak_demand_kw / 1000.0, 1e-9)
     ratio = project.capacity_mw / peak_mw
     adequacy = _capacity_adequacy(ratio)
-    tech = TECH_DAYTIME_COINCIDENCE.get(project.technology, 0.5)
+    if project.technology not in TECH_DAYTIME_COINCIDENCE:
+        raise ValueError(
+            f"Unknown project technology {project.technology!r}; "
+            f"expected one of {sorted(TECH_DAYTIME_COINCIDENCE)}"
+        )
+    tech = TECH_DAYTIME_COINCIDENCE[project.technology]
     bess_hours = project.bess_mwh / peak_mw if peak_mw > 0 else 0.0
     bess_bonus = min(bess_hours / 4.0, 1.0)
     return _clamp(100.0 * (0.45 * adequacy + 0.35 * tech + 0.20 * bess_bonus))

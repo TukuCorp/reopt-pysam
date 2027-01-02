@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from reopt_pysam_vn.common.assumptions import exchange_rate as _resolve_exchange_rate
 from reopt_pysam_vn.common.series import pad_to_8760, sum_series
 from reopt_pysam_vn.integration.assumptions import DEFAULT_TARGET_DEVELOPER_IRR_FRACTION
 from reopt_pysam_vn.integration.dppa_case_1 import calculate_private_wire_strike_basis
@@ -162,8 +163,8 @@ def build_dppa_case_2_single_owner_inputs(
     )
 
     strike_vnd_per_kwh = float(settlement_inputs["strike_price_vnd_per_kwh"])
-    exchange_rate = float(
-        settlement_inputs.get("exchange_rate_vnd_per_usd") or vn.exchange_rate
+    exchange_rate = _resolve_exchange_rate(
+        vn, caller_value=settlement_inputs.get("exchange_rate_vnd_per_usd")
     )
     benchmark_price = strike_vnd_per_kwh / (1.0 - 0.05) if strike_vnd_per_kwh else 0.0
 
@@ -256,17 +257,25 @@ def build_ninhsim_solar_storage_single_owner_inputs(
     defaults = build_vietnam_finance_defaults(vn)
     financial = scenario.get("Financial", {})
     fixed_strike = calculate_ninhsim_fixed_strike(reopt_results, extracted)
+    requested_raw = scenario.get("_meta", {}).get(
+        "requested_renewable_delivered_fraction_of_load"
+    )
+    if requested_raw is None:
+        raise ValueError(
+            "Ninhsim 60% bridge requires scenario['_meta']['requested_renewable_delivered_fraction_of_load']."
+        )
+    enforced_raw = scenario.get("Site", {}).get("renewable_electricity_min_fraction")
+    if enforced_raw is None:
+        raise ValueError(
+            "Ninhsim 60% bridge requires scenario['Site']['renewable_electricity_min_fraction']."
+        )
+    requested_target = float(requested_raw)
+    enforced_target = float(enforced_raw)
     coverage = calculate_ninhsim_coverage_summary(
         reopt_results,
         extracted,
-        target_fraction=float(
-            scenario.get("_meta", {}).get(
-                "requested_renewable_delivered_fraction_of_load", 0.60
-            )
-        ),
-        enforced_target_fraction=float(
-            scenario.get("Site", {}).get("renewable_electricity_min_fraction", 0.60)
-        ),
+        target_fraction=requested_target,
+        enforced_target_fraction=enforced_target,
     )
     revenue_path = calculate_ninhsim_developer_revenue_path(
         reopt_results,
@@ -301,14 +310,8 @@ def build_ninhsim_solar_storage_single_owner_inputs(
         **_finance_kwargs(reopt_results, financial, defaults),
         metadata={
             "source_case": "ninhsim_60pct_solar_storage",
-            "requested_target_fraction": float(
-                scenario.get("_meta", {}).get(
-                    "requested_renewable_delivered_fraction_of_load", 0.60
-                )
-            ),
-            "enforced_target_fraction": float(
-                scenario.get("Site", {}).get("renewable_electricity_min_fraction", 0.60)
-            ),
+            "requested_target_fraction": requested_target,
+            "enforced_target_fraction": enforced_target,
             "achieved_delivered_fraction_of_load": float(
                 coverage["achieved_delivered_fraction_of_load"]
             ),

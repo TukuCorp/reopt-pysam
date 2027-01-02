@@ -54,10 +54,12 @@ def _grid_profile(results: dict[str, Any]) -> list[float]:
 
 
 def _coverage(results: dict[str, Any], extracted: dict[str, Any], target_fraction: float) -> dict[str, Any]:
+    if "loads_kw" not in extracted or extracted["loads_kw"] is None:
+        raise ValueError("onsite coverage requires extracted['loads_kw']")
     renewable_delivered_kwh = sum(max(0.0, v) for v in _delivery_profile(results))
     exported_renewable_kwh = sum(max(0.0, v) for v in _export_profile(results))
     grid_supplied_kwh = sum(max(0.0, v) for v in _grid_profile(results))
-    total_load_kwh = sum(max(0.0, v) for v in _pad_to_8760(extracted.get("loads_kw", [])))
+    total_load_kwh = sum(max(0.0, v) for v in _pad_to_8760(extracted["loads_kw"]))
     achieved = renewable_delivered_kwh / total_load_kwh if total_load_kwh else 0.0
     return {
         "renewable_delivered_kwh": renewable_delivered_kwh,
@@ -71,13 +73,21 @@ def _coverage(results: dict[str, Any], extracted: dict[str, Any], target_fractio
     }
 
 
+def _tech_size(results: dict[str, Any], block_name: str, key: str) -> float:
+    block = results.get(block_name)
+    if not block:
+        return 0.0
+    if key not in block or block[key] is None:
+        raise ValueError(f"REopt results['{block_name}'] missing required field '{key}'")
+    return float(block[key])
+
+
 def _sizing(results: dict[str, Any]) -> dict[str, Any]:
-    storage = results.get("ElectricStorage", {})
     return {
-        "pv_kw": float(results.get("PV", {}).get("size_kw", 0.0) or 0.0),
-        "wind_kw": float(results.get("Wind", {}).get("size_kw", 0.0) or 0.0),
-        "bess_power_kw": float(storage.get("size_kw", 0.0) or 0.0),
-        "bess_energy_kwh": float(storage.get("size_kwh", 0.0) or 0.0),
+        "pv_kw": _tech_size(results, "PV", "size_kw"),
+        "wind_kw": _tech_size(results, "Wind", "size_kw"),
+        "bess_power_kw": _tech_size(results, "ElectricStorage", "size_kw"),
+        "bess_energy_kwh": _tech_size(results, "ElectricStorage", "size_kwh"),
     }
 
 

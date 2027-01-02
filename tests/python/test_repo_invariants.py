@@ -130,7 +130,7 @@ def test_scripts_import_only_names_the_package_has():
     assert not missing
 
 
-NUMBER_FALLBACK_CAP = 110  # 2026-12-28 count. Lower it when you remove one; never raise it.
+NUMBER_FALLBACK_CAP = 101  # Lowered from 110 in Batch 2a (live integration modules). Lower only; never raise.
 
 
 def _trees(*folders: str) -> dict[str, ast.Module]:

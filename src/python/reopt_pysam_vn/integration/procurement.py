@@ -379,7 +379,7 @@ def compare_procurement_options(
             flags.append(f"Decree 57 export exposure: {onsite.export_exposure_pct:.1f}% of generation")
         if offsite.fmp_risk_score > 50.0:
             flags.append(f"High FMP volatility risk: {offsite.fmp_risk_score:.0f}/100 ({offsite.settlement.annual_summary['hours_with_negative_cfd']} negative CfD hours)")
-        if onsite.settlement.annual_summary.get("exported_mwh", 0) * 1000 > 0:
+        if onsite.settlement.annual_summary["exported_mwh"] * 1000 > 0:
             flags.append("Onsite export subject to Decree 57 surplus purchase rate (671 VND/kWh)")
 
     elif onsite:

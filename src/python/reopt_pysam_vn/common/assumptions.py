@@ -80,3 +80,8 @@ def market_wholesale_reference_vnd_per_kwh(vn: VNData) -> float:
             "data/vietnam/manifest.json"
         )
     return float(vn.market_prices["proxy"]["wholesale_reference_vnd_per_kwh"])
+
+
+def analysis_years(vn: VNData) -> int:
+    """Return ``data.analysis.analysis_years`` from the deal-defaults file."""
+    return int(vn.deal_defaults["analysis"]["analysis_years"])

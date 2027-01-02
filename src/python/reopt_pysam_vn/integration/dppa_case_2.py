@@ -184,7 +184,7 @@ def build_scenario_dppa_case_2(extracted: dict) -> dict:
         },
         "ElectricLoad": {
             "loads_kw": _load_series(extracted["loads_kw"]),
-            "year": extracted.get("data_year", 2024),
+            "year": extracted["data_year"],
         },
         "PV": {
             "min_kw": 0.0,
@@ -559,7 +559,7 @@ def build_dppa_case_2_strike_sensitivity(
     benchmark_price = float(
         physical_summary["financial"].get("weighted_evn_price_vnd_per_kwh")
         or physical_summary.get("site_load_basis", {}).get(
-            "weighted_evn_price_vnd_per_kwh", 0.0
+            "weighted_evn_price_vnd_per_kwh"
         )
         or settlement_inputs["strike_price_vnd_per_kwh"]
         / (1.0 - DEFAULT_STRIKE_DISCOUNT_FRACTION)
